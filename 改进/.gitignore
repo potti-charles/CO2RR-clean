@@ -1,0 +1,6 @@
+.env
+__pycache__/
+*.py[cod]
+markdown_output/
+out/
+*.log
