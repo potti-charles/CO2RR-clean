@@ -8,6 +8,9 @@
 当前小节标题：{{SECTION_HEADING}}
 本批 blocks 说明：{{BATCH_NOTE}}
 
+【本批输入 blocks】
+{{BLOCKS}}
+
 【最重要的切块约束】
 1. 只处理输入中出现的 blocks。把 blocks 按输入顺序切成若干连续 chunk。
 2. 每个 block 必须且只能出现在一个 chunk 中；不得遗漏、重复、调换顺序。代码会严格检查这一点。

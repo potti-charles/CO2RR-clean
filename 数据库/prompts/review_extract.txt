@@ -1,0 +1,39 @@
+任务：从综述/ perspective 的证据包中抽取综述主张与分类信息，不抽取本文主测量记录。
+
+【论文标题】{{TITLE}}
+【文章类型】{{PAPER_TYPE}}
+【证据流】{{STREAMS}}
+【当前小节】{{SECTION_PATH}}
+【小节标题】{{SECTION_HEADING}}
+【本批说明】{{BATCH_NOTE}}
+
+【证据包】
+{{BLOCKS}}
+
+输出 JSON schema：
+{
+  "claims": [
+    {
+      "claim_key": "c1",
+      "text": "",
+      "claim_type": "mechanism|performance|structure_activity|condition_effect|method|other",
+      "support_measurement_keys": [],
+      "support_computational_keys": [],
+      "support_characterization_refs": [],
+      "contrary_evidence": [],
+      "confidence": "high|medium|low",
+      "evidence": [{"quote": "", "block_id": "", "section_path": [], "anchor": ""}]
+    }
+  ],
+  "issues": [
+    {"code": "ISSUE_CODE", "severity": "warning", "message": "", "evidence": ""}
+  ]
+}
+
+规则：
+1. 综述中的全部内容都标为 origin=review；程序会统一设置，不要输出 measurement 或 computational_record。
+2. 只抽取作者在本节明确提出的综述性判断：领域趋势、分类、机理共识/争议、方法比较、性能瓶颈、应用判断、综述主线等。不要把被引用的单个实验数值抄成主数据。
+3. 如果原文提到某具体工作的数值，可以写入 claim 的 text 作为“文献转述”，并保留出处 quote；不得声称是本文新数据。
+4. evidence 的 quote 必须逐字来自输入 block，block_id 必须使用输入给出的 ID；表格/图注引用时保留表头、行标签或图注上下文。
+5. 不确定、分类不清、无法归入 claim_type 的内容写入 issues；不要静默丢弃。
+6. 只输出 JSON。

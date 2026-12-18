@@ -1,0 +1,468 @@
+
+
+===== PAGE 1 =====
+
+InsightGUIDE: An Opinionated AI Assistant for
+Guided Critical Reading of Scientific Literature
+Paris Koloveas
+Information Management Systems Institute
+ATHENA Research Centre
+Athens, Greece
+pkoloveas@athenarc.gr – 0000-0003-2376-089X
+Serafeim Chatzopoulos
+Information Management Systems Institute
+ATHENA Research Centre
+Athens, Greece
+schatz@athenarc.gr – 0000-0003-1714-5225
+Thanasis Vergoulis
+Information Management Systems Institute
+ATHENA Research Centre
+Athens, Greece
+vergoulis@athenarc.gr – 0000-0003-0555-4128
+Christos Tryfonopoulos
+Department of Informatics and Telecommunications
+University of the Peloponnese
+Tripolis, Greece
+trifon@uop.gr – 0000-0003-0640-9088
+Abstract—The proliferation of scientific literature presents an
+increasingly significant challenge for researchers. While Large
+Language Models (LLMs) offer promise, existing tools often
+provide verbose summaries that risk replacing, rather than as-
+sisting, the reading of the source material. This paper introduces
+InsightGUIDE, a novel AI-powered tool designed to function
+as a reading assistant, not a replacement. Our system provides
+concise, structured insights that act as a “map” to a paper’s key
+elements by embedding an expert’s reading methodology directly
+into its core AI logic. We present the system’s architecture,
+its prompt-driven methodology, and a qualitative case study
+comparing its output to a general-purpose LLM. The results
+demonstrate that InsightGUIDE produces more structured and
+actionable guidance, serving as a more effective tool for the
+modern researcher.
+Index Terms —Large Language Models, Prompt Engineering,
+Human-AI Collaboration, Scholarly Communication, Scientific
+Document Analysis
+I. I NTRODUCTION
+The continuous growth of scientific literature presents a
+significant challenge to researchers, making it increasingly
+difficult to engage in the deep, critical reading necessary for
+true comprehension and innovation. While Large Language
+Models (LLMs) like ChatGPT, Claude, and Gemini, offer a po-
+tential solution, the dominant paradigms for their application,
+generic summarization and conversational interfaces, present
+significant drawbacks for scholarly use. These approaches
+often obscure the source material and fail to foster the critical
+analysis skills essential for research.
+In this work, we argue for a different paradigm: an AI
+tool that functions as a reading assistant, not a replacement.
+We introduce InsightGUIDE (Guided Understanding and
+Intelligence for Document Exploration), a novel system that
+operationalizes established expert reading methodologies to
+This work has received funding from the EU’s Horizon Europe
+framework as part of the SciLake project (GA: 101058573).
+guide users through a structured, analytical process. Instead of
+producing verbose summaries or reactive chat responses, In-
+sightGUIDE proactively generates a concise, structured “map”
+of a paper’s key elements, presented in a dual-pane interface
+that keeps the source document at the center of the user’s
+attention.
+This paper makes the following contributions:
+1) The design and implementation of InsightGUIDE,
+2) A methodology for encoding expert heuristics into an
+LLM via a structured system prompt,
+3) A preliminary qualitative evaluation demonstrating our
+system’s utility, and
+4) The open-sourcing of the entire system, with the code,
+system prompts, and a live demonstration available for
+community use and evaluation 1.
+II. R ELATED WORK
+Our work is situated at the intersection of AI-driven docu-
+ment analysis and the pedagogy of scholarly reading. We first
+review the state-of-the-art in automated document synthesis to
+contextualize our contribution, then establish the methodolog-
+ical foundation for our approach.
+A. AI for Scholarly Document Analysis
+Automating the synthesis of scientific literature is a well-
+established research area, with recent surveys highlighting the
+rapid progress driven by LLMs [1], [2]. However, the two most
+common application paradigms present critical flaws.
+The first is the generic summarizer. Its primary function
+is to condense a source text into a shorter summary. Early
+approaches were primarily extractive, selecting salient sen-
+tences from source documents, for instance by using citation
+context [3] or sentence-BERT models [4]. While effective at
+identifying key phrases, they lack narrative coherence. Modern
+1https://github.com/pkoloveas/InsightGUIDE-ICTAI25
+
+===== PAGE 2 =====
+
+InsightGUIDE 
+Web App
+InsightGUIDE 
+Backend API
+Mistral 
+OCR APIInsightGUIDE
+1. Uploads PDF
+8. Displays PDF & Insights
+7. JSON Response
+2. POST Request
+DeepSeek 
+R1 API
+4. Returns Extracted 
+Text
+3. Sends PDF for OCR
+6. Returns Extracted Insights
+5. Sends 
+Text with Prompt
+User
+Fig. 1. A High-level System Overview with the Complete User Workflow.
+abstractive systems generate new prose, but often produce
+verbose, unstructured text that adds to the user’s cognitive load
+and encourages passive consumption. An evolution of this is
+structured summarization, where systems like BigSurvey [5]
+and CS-PAPERSUM [6] populate predefined templates (e.g.,
+“methodology”, “key takeaways”). While an improvement,
+their goal remains summarization within a fixed schema, not
+guiding the user’s own analytical process.
+The second dominant paradigm is the conversational in-
+terface for DocQA (Document QuestionAnswering), often
+marketed as a “chat with your PDF” service, seen in tools
+like pdf.ai 2, Elicit 3, and SciSpace 4. This approach abstracts
+the source material behind a conversational layer, making
+the quality of output entirely dependent on the user’s ability
+to formulate precise questions, a significant barrier for non-
+experts. This interaction model not only hides the source text
+but also introduces a critical vulnerability: abstractive models
+are highly prone to producing content unfaithful to the source
+document [7], and the diagnosis of such factual hallucinations
+remains a non-trivial problem [8]. More advanced Retrieval-
+Augmented Generation (RAG) systems like CORE-GPT [9]
+and LitLLMs [10] mitigate this by grounding responses in
+retrieved documents, but their focus is typically on multi-
+document question-answering or literature review generation.
+In contrast, InsightGUIDE proposes a third paradigm. It
+avoids the pitfalls of summarization by providing concise,
+analytical points rather than verbose prose. It avoids the risks
+of conversational interfaces by adopting a static, proactive
+approach that maps out the entire paper’s structure upfront,
+keeping the user grounded in the source text for deep, single-
+document analysis.
+2https://pdf.ai
+3https://elicit.com/
+4https://scispace.com/
+B. Foundational Methodologies for Reading Research
+The core analytical framework of InsightGUIDE is not
+arbitrary, but is grounded in established expert methodologies
+for reading scientific papers. These strategies, championed by
+prominent researchers like Andrew Ng in his famous Stanford
+lecture [11] and S. Keshav [12], consistently reject a linear,
+cover-to-cover approach. Instead, they advocate for a multi-
+pass strategy where a reader first skims for high-level structure,
+understanding the core problem, contributions, and conclu-
+sions, before diving into the specifics of the methodology.
+This principle is also echoed in research guides from academic
+institutions such as the University of Southern California
+(USC) [13]. A second key principle is the need for active
+critical questioning throughout the reading process, where the
+reader constantly assesses the validity of the claims and the
+suitability of the methods [12]. InsightGUIDE is explicitly
+designed to automate and scaffold this process for the user.
+III. T HE INSIGHT GUIDE S YSTEM
+A. System Architecture and Workflow
+InsightGUIDE is implemented as a modern client-server
+web application. The system’s architecture, illustrated in Fig-
+ure 1, comprises a frontend client that communicates with a
+backend API, which in turn orchestrates calls to external AI
+services.
+The user workflow is designed for simplicity and directness.
+A user first loads a PDF into the frontend client, either by
+local upload, from a public URL, or by selecting a pre-loaded
+example. When the user initiates the analysis, the frontend
+sends the document to the backend API. The backend then
+executes a two-stage AI process: first, it uses an OCR service
+to extract the paper’s text, and second, it uses an LLM guided
+by our system prompt to generate the analytical insights.
+Finally, the structured insights are returned to the client and
+displayed alongside the source document.
+
+===== PAGE 3 =====
+
+Fig. 2. Snapshot of the dual-pane UI with the Extracted Insights (left) and PDF Viewer (right).
+B. Frontend Client
+The client is a single-page application built with Next.js
+and React, designed to reinforce InsightGUIDE’s philosophy
+of being an assistant to the researcher. Its central feature is
+the dual-pane user interface (Figure 2), which presents the
+generated insights alongside the original PDF. This design
+keeps the source document as the primary focus, encouraging
+active cross-referencing and preventing the AI-generated con-
+tent from replacing the act of reading. To accommodate shifts
+in focus, the interface allows either pane to be maximized,
+enabling the user to concentrate fully on either the source text
+or the generated analysis as needed.
+C. Backend API Service
+The backend is an API service built in Python with FastAPI,
+chosen for its asynchronous capabilities which are essential
+for managing long-running calls to external AI services. It
+exposes two primary RESTful API endpoints: one for the
+complete analysis pipeline (OCR and insight generation), and
+another for OCR-only text extraction. Upon receiving a file
+for full analysis, the service first sends it to the Mistral OCR
+API [14] to perform high-fidelity text extraction. The extracted
+Markdown text is then combined with our curated system
+prompt and sent to an OpenAI API-compatible model. While
+the system currently uses DeepSeek-R1 [15], its modular
+design allows for any compatible model, including other
+proprietary or locally-hosted alternatives, to be used. The
+resulting structured analysis is returned to the client as a JSON
+response. While it serves the InsightGUIDE frontend, the API
+is also designed to be fully functional as a standalone service,
+allowing for integration into other research workflows.
+IV. T HE METHODOLOGICAL CORE : E NGINEERING AN
+OPINIONATED AI
+The novelty of InsightGUIDE lies in how it instructs the
+model to behave. We achieve this through a detailed, structured
+system prompt that translates the abstract principles of expert
+reading methodologies into a concrete set of instructions,
+forcing the LLM to move beyond summarization and act as a
+structured, critical guide. The design is grounded in established
+strategies that prioritize a deep, analytical understanding of a
+paper’s structure and arguments. Our system prompt 5 opera-
+tionalizes this theory through three key components.
+1) Sectional Analysis & Synthesis: Expert reading strate-
+gies emphasize a systematic deconstruction of a paper by
+its core sections [11]–[13]. Our prompt directly implements
+this by instructing the LLM to analyze the Abstract, Intro-
+duction, Methods, and Results sections individually. For each,
+it must extract specific elements, such as the core research
+problem from the introduction, the innovative approaches in
+the methodology, and the key findings from the results. This
+mirrors the initial “passes” an expert reader makes to grasp the
+high-level structure and purpose of a paper before engaging
+in a deeper critique.
+5https://github.com/pkoloveas/InsightGUIDE-ICTAI25/blob/main/
+InsightGUIDE/backend-api/system prompts.yaml
+
+===== PAGE 4 =====
+
+TABLE I
+COMPARATIVE ANALYSIS OF GENERATED OUTPUTS
+Dimension of Analysis InsightGUIDE Baseline LLM (DeepSeek-R1)
+Structural Deconstruction Provides distinct analysis for Abstract & Introduction, Meth-
+ods, Results, and Discussion sections.
+Provides a single, monolithic summary paragraph.
+Identification of Key Contribution “Transformer Architecture : First purely attention-based
+sequence model, enabling parallelization.”
+“. . . introduces the Transformer, a neural network architec-
+ture that relies entirely on self-attention mechanisms. . . ”
+Highlighting of Methodological Limitations “O(n2) Complexity: Scalability concern for very long se-
+quences.”
+(No specific limitations are mentioned.)
+Preemptive Critical Questions “Problem-Method Alignment: Attention eliminates sequen-
+tial computation, directly addressing RNN bottlenecks. . . ”
+(No critical questions are posed or answered.)
+Reference to In-Paper Evidence “Table 2: Critical for comparing SOTA results and training
+costs.”
+(No references to specific tables or figures.)
+Actionable Guidance for the Reader “For Technical Implementation : Start with Section 3
+(Model Architecture) → Section 5 (Training) . . . ”
+(No equivalent navigational guidance provided.)
+Output Format Structured with headers, bullet points, and visual “Priority
+Signals”.
+A single, dense paragraph of continuous prose.
+2) Critical Evaluation & Attention Signals: A core tenet of
+effective reading is to engage in critical thinking throughout
+the process by constantly asking questions. This component
+elevates the system’s output from a passive summary to an
+active analysis by instructing the LLM to do just that. It
+must identify the paper’s primary Key Contributions and, most
+importantly, to preemptively answer a set of Critical Questions
+like “Are the conclusions supported by data?”. This forces
+the model to adopt an analytical stance. Furthermore, the
+prompt instructs the model to use “Priority Signals”, specific
+icons to flag innovative concepts, methodological limitations,
+or high-impact figures, respectively. This provides the user
+with immediate visual cues to the most salient points of the
+paper, aiding their own critical assessment.
+3) Reader Guidance: Advanced reading methodologies
+recognize that a linear, cover-to-cover approach is often in-
+efficient. The final component of our prompt provides direct,
+actionable advice that implements this non-linear strategy.
+It requires the generation of “Non-Linear Navigation Tips”,
+which suggest efficient reading paths tailored to different user
+goals (e.g., technical replication versus a quick overview).
+This transforms the AI from a simple information extractor
+into a genuine reading guide that adapts to the user’s specific
+objectives.
+V. A P RELIMINARY QUALITATIVE EVALUATION
+To assess the practical utility of InsightGUIDE, we con-
+ducted a preliminary qualitative evaluation. This case study
+was designed not as an exhaustive user study, but as a
+comparative analysis to highlight the fundamental differences
+in output between our opinionated system and a general-
+purpose LLM used as a summarizer 6.
+A. Comparative Analysis
+Our research question for this evaluation was: “How does
+the output of InsightGUIDE compare to that of the same
+underlying LLM using a generic prompt?”. By using the same
+6The complete evaluation outputs are available in the GitHub repository.
+The paper ‘‘Attention Is All You Need’’ introduces the Transformer, a novel neural
+network architecture for sequence transduction tasks such as machine translation.
+Unlike previous state−of−the−art models that rely on recurrent or convolutional
+layers, the Transformer is based entirely on attention mechanisms, specifically
+self−attention and multi−head attention, eliminating the need for recurrence and
+convolutions. This design allows for greater parallelization during training, leading
+to significant improvements in both computational efficiency and model perform−
+ance. The Transformer achieves superior results on machine translation benchmarks,
+notably setting new state−of−the−art BLEU scores on the WMT 2014 English−
+to−German (28.4) and English−to−French (41.8) tasks, while requiring less training
+time and computational resources compared to prior models. The architecture
+leverages positional encodings to maintain information about the order of sequences,
+employs residual connections and layer normalization for stability, and uses
+advanced regularization techniques. Beyond translation, the Transformer demon−
+strates strong generalization to other tasks, such as English constituency parsing.
+The paper concludes that attention−based models like the Transformer offer a pro−
+mising direction for future research in sequence modeling across various domains.
+Listing 1. Summary output of Baseline LLM
+model for both our system and the baseline, we isolate the
+impact of the prompt itself.
+To answer this, we selected the highly influential paper “At-
+tention Is All You Need” [16] as our test case. We processed
+the paper using two methods:
+1) InsightGUIDE: The paper was analyzed using our
+system, which uses a structured prompt to instruct the
+DeepSeek-R1 model.
+2) Baseline LLM: The full text of the paper was pro-
+vided to the same DeepSeek-R1 model with the generic
+prompt, “Summarize the provided paper”.
+B. Findings
+The results of this preliminary evaluation, as summarized in
+Table I, indicate a clear qualitative difference between the two
+outputs, despite both being generated by the same underlying
+model. While the baseline LLM (Listing 1) provides a fac-
+tually accurate summary of the paper’s content, its output is
+unstructured and lacks analytical depth. It successfully answers
+“What does this paper say?” but fails to address the more
+critical needs of a researcher.
+In contrast, InsightGUIDE’s output is demonstrably more
+useful as a reading guide. By deconstructing the paper
+section by section, explicitly identifying key contributions,
+flagging methodological limitations, preemptively answering
+
+===== PAGE 5 =====
+
+critical questions, and providing actionable, non-linear reading
+paths, it actively scaffolds the user’s critical engagement
+with the source material. This suggests that our opinionated,
+methodology-driven prompt is a key factor in producing a
+more effective output for AI-assisted scholarly reading, trans-
+forming a generic summarizer into a structured analytical tool.
+VI. D ISCUSSION AND FUTURE WORK
+The preliminary evaluation demonstrates that our methodol-
+ogy of using a structured, opinionated prompt adds significant
+value, transforming a general-purpose LLM into a specialized
+tool for critical analysis. The results suggest that the primary
+bottleneck in AI-assisted reading is not the raw capability
+of the model, but the paradigm of interaction. By moving
+away from generic summarization and unstructured conversa-
+tion towards a proactive, scaffolded approach, InsightGUIDE
+provides a more effective framework for researchers. However,
+it is important to acknowledge the limitations of the current
+system and consider avenues for future work.
+A. Limitations
+The quality of InsightGUIDE’s output is inherently depen-
+dent on the quality of its upstream dependencies: the OCR
+service (Mistral OCR) and the LLM (DeepSeek-R1). Errors
+or inaccuracies in the text extraction or the model’s generation
+will propagate to the final output. While our structured prompt
+mitigates the risk of unconstrained hallucination, it does not
+eliminate it entirely.
+Furthermore, the core “opinion” of the system is currently
+static. The system prompt is designed as a one-size-fits-all
+solution based on general principles of reading empirical
+research papers. This approach may not be optimal for all
+document types, such as literature reviews, theoretical papers,
+or survey articles, which have different structures and goals.
+B. Future Directions
+The limitations of the current system point toward several
+clear directions for future research and development. To ad-
+dress the static nature of the prompt, we plan to introduce a
+selection of predefined “reading profiles” tailored to different
+document types (e.g., “Empirical Study”, “Literature Review”,
+“Theoretical Paper”).
+Another next step for the continuation of this work would
+be to move beyond our preliminary case study and conduct
+a large-scale user study across several academic fields. Such
+a study would aim to formally quantify the impact of our
+tool on key metrics, such as the time required to understand
+a paper and the depth of a researcher’s comprehension and
+critical analysis. Finally, a long-term goal is to expand the
+system’s capabilities from single-document analysis to multi-
+document comparative analysis, enabling users to synthesize
+insights across a body of literature for tasks such as creating
+related work sections.
+VII. C ONCLUSION
+This paper introduced InsightGUIDE, an AI-powered tool
+designed to address the shortcomings of generic LLM summa-
+rizers and conversational agents for scholarly reading. We have
+argued that by operationalizing expert reading methodologies
+within a structured system prompt, it is possible to create an AI
+assistant that guides critical engagement rather than replacing
+it. Our core contribution is not just the tool itself, but the
+methodology for creating such an “opinionated” AI tool that
+functions as a scaffold for the user’s own analytical process.
+By keeping the user and the source document at the center
+of the interaction, this paradigm offers a promising direction
+for the future of human-AI collaboration in research, fostering
+deeper understanding and more efficient analysis.
+REFERENCES
+[1] M. Glickman and Y . Zhang, “Ai and generative ai for research discovery
+and summarization,” arXiv preprint arXiv:2401.06795 , 2024.
+[2] Z. Luo, Z. Yang, Z. Xu, W. Yang, and X. Du, “Llm4sr: A sur-
+vey on large language models for scientific research,” arXiv preprint
+arXiv:2501.04306, 2025.
+[3] A. Cohan and N. Goharian, “Scientific article summarization using
+citation-context and article’s discourse structure,” in Proceedings of
+EMNLP 2015, Sep. 2015, pp. 390–400, doi: 10.18653/v1/D15-1045.
+[4] D. Jyoti, D. P. Mahato, and J. Srivastava, “Deep learning-based scientific
+document summarization considering citation,” SN Computer Science ,
+vol. 6, no. 4, p. 300, 2025, doi: 10.1007/s42979-025-03821-9.
+[5] S. Liu, J. Cao, R. Yang, and Z. Wen, “Generating a structured summary
+of numerous academic papers: Dataset and method,” in Proceedings of
+IJCAI 2022, 2022, pp. 4259 – 4265, doi: 10.24963/ijcai.2022/591.
+[6] J. Liu, A. Vats, and Z. He, “Cs-papersum: A large-scale dataset
+of ai-generated summaries for scientific papers,” arXiv preprint
+arXiv:2502.20582, 2025.
+[7] J. Maynez, S. Narayan, B. Bohnet, and R. McDonald, “On faithfulness
+and factuality in abstractive summarization,” in Proceedings of ACL
+2020, Jul. 2020, pp. 1906–1919, doi: 10.18653/v1/2020.acl-main.173.
+[8] M. Cao, Y . Dong, and J. Cheung, “Hallucinated but factual! inspecting
+the factuality of hallucinations in abstractive summarization,” in Pro-
+ceedings of ACL 2022 , Dublin, Ireland, May 2022, pp. 3340–3354, doi:
+10.18653/v1/2022.acl-long.236.
+[9] D. Pride, M. Cancellieri, and P. Knoth, “Core-gpt: Combining open
+access research and large language models for credible, trustworthy
+question answering,” in Proceedings of TPDL 2023 . Springer, 2023,
+pp. 146–159, doi: 978-3-031-43849-3 13.
+[10] S. Agarwal, G. Sahu, A. Puri, I. H. Laradji, K. D. Dvijotham, J. Stanley,
+L. Charlin, and C. Pal, “Llms for literature review: Are we there yet?”
+arXiv preprint arXiv:2412.15249 , 2024.
+[11] A. Ng. (2018) Cs230: Deep learning - lecture on reading research
+papers. Stanford University. YouTube video. [Online]. Available:
+https://youtu.be/733m6qBH-jI
+[12] S. Keshav, “How to read a paper,” ACM SIGCOMM Computer
+Communication Review , vol. 37, no. 3, pp. 83–84, 2007, doi:
+10.1145/1273445.127345.
+[13] R. V . Labaree. (2025) Research guides: Organizing your
+social sciences research paper: Reading research effectively.
+USC Libraries Research Guide. [Online]. Available: https:
+//libguides.usc.edu/writingguide/readingresearch
+[14] Mistral AI Team, “Mistral ocr: The world’s best document understanding
+api,” Jan. 2025, accessed: 2025-07-16. [Online]. Available: https:
+//mistral.ai/news/mistral-ocr
+[15] DeepSeek-AI, D. Guo, D. Yang, . . . , and Z. Zhang, “Deepseek-r1:
+Incentivizing reasoning capability in llms via reinforcement learning,”
+arXiv preprint arXiv:2501.12948 , 2025.
+[16] A. Vaswani, N. Shazeer, N. Parmar, J. Uszkoreit, L. Jones, A. N. Gomez,
+Ł. Kaiser, and I. Polosukhin, “Attention is all you need,” Proceedings
+of NeurIPS 2017 , vol. 30, 2017.

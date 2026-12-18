@@ -20,6 +20,10 @@ class LLMError(RuntimeError):
     pass
 
 
+class LLMTruncatedError(LLMError):
+    """The model stopped because max_tokens was reached (finish_reason=length)."""
+
+
 def _endpoint(base_url: str) -> str:
     base = base_url.rstrip("/")
     if base.endswith("/chat/completions"):
@@ -128,7 +132,7 @@ class DeepSeekClient:
                 raise LLMError(f"API 响应格式异常：{str(data)[:1200]}") from exc
 
             if finish_reason == "length":
-                raise LLMError(
+                raise LLMTruncatedError(
                     "模型输出被截断（finish_reason=length）。请降低 --max-chars-per-call，"
                     "或提高 --max-tokens。"
                 )

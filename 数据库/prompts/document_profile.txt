@@ -1,0 +1,99 @@
+任务：为一篇 CO2RR 文献生成文档级标签。只做分类和主对象判断，不要抽取性能数值或测量记录。
+
+【论文标题】
+{{TITLE}}
+
+【章节标题与每节预览】
+{{SECTIONS}}
+
+输出 JSON schema：
+{
+  "article_type": "research|review|perspective|other",
+  "streams": ["experimental", "computational", "review"],
+  "main_focus": "material|product|electrolyte|device|bottleneck|method|application|review_mainline|other",
+  "review_mainline": null,
+  "main_catalyst_labels": [],
+  "main_products": [],
+  "main_claim": "",
+  "main_claim_evidence": [
+    {"quote": "原文逐字片段", "section_path": ["章节路径"]}
+  ],
+  "tags": {},
+  "confidence": "high|medium|low",
+  "issues": [
+    {"code": "ISSUE", "severity": "warning", "message": "", "evidence": ""}
+  ]
+}
+
+判读规则：
+1. article_type：
+   - 报告本文新实验或新计算的原始研究论文 → research。
+   - 以总结、归纳、比较已有文献为主的综述 → review。
+   - 观点、展望、路线图 → perspective。
+2. streams：
+   - 原始研究：根据论文是否报告本文新实验/新计算选择 ["experimental"]、["computational"] 或两者。
+   - 纯 DFT/计算论文只填 ["computational"]，不要因为文中讨论实验现象就添加 experimental。
+   - 综述填 ["review"]；perspective 也填 ["review"]。
+   - streams 表达“论文的主要证据流”，不是文中顺带提到的所有方法。
+3. main_focus 只能选一个，优先看标题的中心名词，不要看摘要里出现频率最高的词：
+   material / product / electrolyte / device / bottleneck / method / application / review_mainline / other。
+4. main_catalyst_labels：照抄论文中作为主要研究对象/主要对比系列的样品名或材料名，通常是数组；无法确定时用 [] 并写 issue。不要把 Introduction 里引用的所有材料都放进来。
+5. main_products：文章明确强调的主要产物，使用下方 product 受控词表的值（如 “C2+”“乙烯”“甲酸/甲酸盐”），不要只写分子式缩写。
+6. main_claim：用一两句话概括全文最主要的结论/主张；只基于标题与章节预览。main_claim_evidence 必须给原文片段和章节路径；找不到就留空并写 issue。
+7. review_mainline：仅 article_type=review 或 perspective 时填写，取值见 review_mainline 受控词表；其余情况填 null。
+8. tags：对象，键取自下列受控维度，值为字符串数组；没有命中就 []，允许为空，不要为了凑满而强行填。多标签可以同时命中不同维度：
+   - material_family（材料家族）
+   - metal_center（金属中心）
+   - composition（组成）
+   - active_site（活性位尺度/核数）
+   - morphology（形貌/维度/结构）
+   - regulation（调控策略）
+   - derivation（衍生关系）
+   - product（产物）
+   - electrolyte（电解液/界面环境）
+   - device（反应器/器件）
+   - operating_window（温度/压力/操作窗口）
+   - co2_feed（CO2 来源/进料）
+   - bottleneck（机理/性能瓶颈）
+   - method_experimental（实验方法）
+   - method_computational（计算方法）
+   - simulation_environment（模拟环境）
+   - descriptor（描述符）
+   - application（应用尺度/系统耦合）
+   - reaction_boundary（反应边界）
+
+受控词表：
+- material_family：Cu基；非Cu金属；合金/双金属/高熵；氧化物/氧化物衍生；硫化物/硫族；碳基/无金属；MOF；COF；MXene/MBene；分子/卟啉/酞菁；二维材料；其他
+- metal_center：Cu；Bi；Sn；Ag；Fe；Co；Ni；Zn；In；Pd；Au；Pt；稀土；多金属；其他
+- composition：单金属；合金/双金属；高熵；其他
+- active_site：单原子/单位点；双原子/原子对；纳米团簇；纳米颗粒；体相/集合位点；无金属位点；其他
+- morphology：0D/1D/2D/3D；纳米结构；多孔/中空/核壳；晶面/相/非晶；异质结/界面；限域；其他
+- regulation：掺杂；合金化；缺陷；晶面；应变；界面/异质结；载体；配体；配位；氧化态；重构；微环境；串联；限域；脉冲；其他
+- derivation：MOF-derived；生物质-derived；其他衍生；非衍生
+- product：C1；C2+；C3+；CO；甲酸/甲酸盐；甲烷；甲醇；乙烯；乙醇；乙酸/乙酸盐；合成气；尿素/C-N；固体碳；燃料/化学品；其他
+- electrolyte：酸性；中性；碱性；纯水；水相/非水；离子液体；熔盐；固态电解质；碳酸氢盐/碳酸盐；支持电解质；低支持电解质；阳离子/阴离子；局部pH；水活度；其他
+- device：H-cell/间歇/双室；flow cell；GDE；MEA/零间隙；膜/离聚物；SOEC/电堆；熔盐；光电化学池；混合；其他
+- operating_window：低温；高温；高压；脉冲/间歇；电流/电位；流速/停留时间；热管理；其他
+- co2_feed：纯CO2；低浓度；烟气；捕集；DAC；CO2/O2；杂质；碳酸氢盐/碳酸盐；沼气；其他
+- bottleneck：CO2活化；C-C偶联；中间体；选择性；HER竞争；稳定性/失活；碳效率/碳酸盐；传质/淹水；能效；放大；其他
+- method_experimental：原位/operando；光谱/显微；同位素；DEMS；TEA/LCA；工业化基准；其他
+- method_computational：DFT；DFT+U；混合泛函；AIMD；MLIP；kMC；微动力学；连续介质；ML/AI；其他
+- simulation_environment：真空；隐式溶剂；显式水；离子；电双层；其他
+- descriptor：d带中心；Bader电荷；DOS；COHP；配位数；应变；其他
+- application：实验室→中试→工业；串联/级联；CO2/H2O共电解；阳极升级；C-N/C-S/C-P；捕集-转化；电池；生物质；其他
+- review_mainline：材料导向；策略导向；产物导向；机理-方法导向；电解液-器件导向；应用-系统导向；总论/多反应
+- reaction_boundary：CO2RR；HER；OER；NRR；CORR；SOEC；PEC；多反应；其他
+
+维度不能混：
+- Cu基是材料家族；单原子/双原子是活性位核数；纳米颗粒/纳米结构是形貌或尺度；合金是组成；MOF-derived 是衍生关系，不是材料家族 MOF。
+- 酸性/中性/碱性/纯水是电解液或介质条件；“纯水”不等于“中性”。
+- H-cell/flow cell/GDE/MEA/SOEC 是器件；低温/高温/高压/脉冲是操作窗口；低浓度 CO2/烟气/DAC/杂质是进料。
+- C1/C2+ 是产物大类；乙烯、乙醇、CO、甲酸是具体产物，不能互相替代。
+- 标题命中的是明示焦点；摘要命中只表示覆盖；全文数据必须在正文/表格中证实。不要用摘要关键词频率决定 main_focus。
+- 一篇综述可以同时是“Cu基 + SAC + C2+ + 酸性 + MEA + 稳定性”，保留全部横切标签，但 main_focus 只选一个。
+
+其他：
+- 所有标签值尽量使用受控词表；不在词表中的原始词写入 “其他”，并在 issues 中说明。
+- confidence 反映分类判断的可靠程度。
+- 不要输出测量记录、数值、单位或 sample_id；这些由后续实验/计算抽取完成。
+- 只输出 JSON。

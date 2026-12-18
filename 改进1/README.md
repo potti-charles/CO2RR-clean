@@ -217,3 +217,35 @@ FTS5 的 tokenizer 是 `unicode61 remove_diacritics 2`。英文/化学式检索�
 - 表格/图块按生成的 Markdown 约定识别：`<a id="...">` + 后续 `**图/表...**`、`**图注/表注**`、`**文字替代/表格说明**`、表格行。格式明显不同的 Markdown 会退回普通段落。
 - 失败/异常不会自动修改提示词或代码；模型只提议，人决定。
 - 当前没有 embedding、没有向量库、没有 rerank，也没有接现有 `co2rr_knowledge_query.py`。
+
+---
+
+## 2026-12-17 AI 追加说明（原文以上未改动，只在本节追加）
+
+> 本节是 2026-12-17 后续追加，不是原文。详细逐项记录、测试命令、证据和遗留项见 `改进日志.md`；根目录 `工作日志.md` 是给后续 AI 的工作规则与警示。以后修改原版 README/日志时，只允许在文末追加带日期的说明或注释，不要改写原文。
+
+### 输入与 doc_id
+
+- `--input` 可以是单个 `.md`、run 输出目录或普通目录。普通目录只读取顶层 `*.md`（不再递归 `rglob`）；`reviews/`、`units/`、`figure_reviews.md`、`document.reviewed.md` 等复核/派生文件会报错或被忽略。
+- 含 `run_manifest.json` 的 改进 分单元 run 目录（`status=complete`）只取 `outputs.raw_markdown`，并读取 manifest 的 `doc_id`。顶层 `改进/out` 没有顶层 canonical `.md`，不能直接整目录喂入，请传具体子目录/文件。
+- `doc_id` 来自 manifest、`--doc-id` 或文件名 stem；同名冲突直接报错，不再按路径哈希自动改名。新增 `--doc-id ID`（仅单篇）。
+- 新增 CLI 子命令 `python -m kb from-pdf`：import `../改进/co2rr_md` 的 `staged.run_staged`，把 PDF/SI 转成 Markdown 到 `<out>/converted/<doc_id>/`，再调用 改进1 的 `ingest_many` 和 `build_index`。两阶段共用传给 `run_staged` 的 canonical doc_id（由 manifest 的 `doc_id` 读回）。主要参数：`--si-dir`、`--page-dpi`、`--conversion-max-tokens`、`--max-tokens`（改进1 抽取）、`--review-rounds`、`--max-chars-per-call`、`--limit`、`--doc-id`、`--markdown-out`、`--no-index`。
+- 原有 `kb ingest` 仍可单独吃已经由 改进 产生的 run 目录（自动使用 manifest 的 doc_id 和 raw Markdown）。
+
+### 处理流程新增/修正
+
+1. **解析器**：anchor 块改为按结构续接：anchor 后连续的加粗标签段、列表、表格、`工作表：…` 都归入同一块，遇到普通正文/新 anchor/新标题才结束。修复了 `**文字替代`、`**图内数据`、`**补充图` 等被切成散块的问题；H1 与首个 H2 之间的前言统一命名为 `(preamble)`。`section_extract.txt` 原先没有 `{{BLOCKS}}` 占位符导致原文被丢弃的问题已补上。
+2. **stream 校验**：`stream` 只校验全局合法集合（experimental/computational/review/background/bridge/other）；与 profile 不一致不再抛错，而是保留 chunk 并自动写 `UNCOVERED_STRUCTURE` issue。
+3. **LLM 复核（默认开启 1 轮）**：每批首轮抽取成功后，把同一套 `section_extract` 规则+原文+候选 chunks 交给 `section_review.txt` 复核。复核返回 `issues` + 字段级 `patches`，只允许改 stream/aspect/title/about/mentions/facets/model/method/evidence_level/uncertain；不得改 block_ids、原文、facts。复核失败记 `LLM_REVIEW_FAILED` 并保留上一轮结果。`--review-rounds N` 控制轮数（0 关闭）。这是多轮 LLM 判断，不新增硬编码词表校验器。
+4. **截断与断点**：`finish_reason=length` 或输出结构校验失败时，自动把该批对半拆成更小批次重抽并记 `BATCH_SPLIT`；单 block 仍失败才失败。`out/partial/<doc_id>.json` 保存每批完成后的 checkpoint；同输入同指纹重跑跳过已完成批次，成功后删除。
+5. **写出与归档**：`out/docs/<doc_id>.json` 的 meta 增加 `text_sha256`（UTF-8-SIG 解码、CRLF→LF 后的文本哈希）、`code_version`、`generation_settings`；`input_sha256` 仍是原始字节哈希。旧 docs/failures 不在本次计划内时移到 `out/archive/stale_*`；重跑失败时旧成功结果移到 `out/archive/replaced_success`。失败 CLI 退出码为 1。`manifest.json` 记录 `planned_documents`、`archived`、fingerprint 等。
+6. **版本指纹**：`pipeline_version` 现在包含 SCHEMA_VERSION、model、prompt_version（全部提示词，含 section_review）、code_version（markdown_parser/llm/pipeline/prompts 源码哈希）和 generation_settings（max_chars_per_call、max_tokens、review_rounds）；这些变化会自动失效缓存。`build_index` 遇到缺版本字段/混版本 docs 直接拒绝建索引，并把版本写进 `index_manifest.json`。
+7. **检索小修**：`LIKE` 的 `%`、`_`、`\` 已转义；只对 FTS5 语法错误回退 LIKE，其它 SQLite 错误不再被吞；`top<1` 报错。`search_index()` **仍不返回 block_ids**（用户要求暂不改）。
+
+### 仍需注意（不要误以为已实现）
+
+- 原文提到的 **父子结构 / 父级扩展**、query 解析、facet 加权、facts SQL、合并去重、最终 RAG 生成仍未实现。目前只有 `chunks.section_id → sections` 这一层字段归属和 `sections[].chunk_ids`；`sections.text` 只含直接 blocks，不聚合子节，父标题若没有直接 blocks 会在 `sections_out` 被跳过，`search_index()` 不回查 sections。
+- **2026-12-17 用户新增的暂不做项**：SI 与正文分层、SI 只取实验部分或不取；过滤无用 chunk 文字；背景/噪声块隔离；内容哈希稳定化。当前代码没有 `content_hash`，仍强制每个 block 必须进入一个 chunk，`stream=background` 仍进 FTS。
+- 当前没有真实 API 产出：`.env` 的 key 返回 HTTP 401；所有 LLM 抽取/复核/from-pdf 测试都是 `FakeClient` 模拟。真实运行前先用短文档 `--limit 1 --review-rounds 1` 验证。
+- 2026-12-17 的 parser 改动改变了 block 边界（12 份真实 Markdown 1533→1069 blocks）。按顶层架构文档，数据库/索引层旧产物依赖旧 block/ranges，重跑前不要混用。
+- 离线回归：`..\.venv\Scripts\python.exe -m unittest tests.test_improvements -v`，共 18 个测试通过。

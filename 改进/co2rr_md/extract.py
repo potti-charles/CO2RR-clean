@@ -300,8 +300,45 @@ def _docx_heading_prefix(paragraph: Any) -> str:
     return ""
 
 
-def _docx_table_markdown(table: Any) -> str:
-    rows = [[cell.text for cell in row.cells] for row in table.rows]
+def _iter_docx_blocks(container: Any, document: Any):
+    """Yield paragraphs/tables in document order, including content controls."""
+    for child in container.iterchildren():
+        if child.tag == W + "p":
+            yield "paragraph", WordParagraph(child, document)
+        elif child.tag == W + "tbl":
+            yield "table", WordTable(child, document)
+        elif child.tag == W + "sdt":
+            content = child.find(W + "sdtContent")
+            if content is not None:
+                yield from _iter_docx_blocks(content, document)
+        elif child.tag == W + "customXml":
+            yield from _iter_docx_blocks(child, document)
+
+
+def _docx_cell_content_text(cell: Any, document: Any) -> str:
+    """Cell text including paragraphs/images' surrounding text inside sdt and nested tables."""
+    pieces: list[str] = []
+    for kind, node in _iter_docx_blocks(cell._tc, document):
+        if kind == "paragraph":
+            text = _docx_paragraph_text(node)
+            if text:
+                pieces.append(text)
+        else:
+            nested_rows: list[str] = []
+            for row in node.rows:
+                nested_rows.append(
+                    " | ".join(_docx_cell_content_text(nested_cell, document) for nested_cell in row.cells)
+                )
+            if nested_rows:
+                pieces.extend(nested_rows)
+    return "\n".join(pieces)
+
+
+def _docx_table_markdown(table: Any, document: Any) -> str:
+    rows = [
+        [_docx_cell_content_text(cell, document) for cell in row.cells]
+        for row in table.rows
+    ]
     return _rows_to_markdown(rows)
 
 
@@ -329,37 +366,52 @@ def _docx_parts(path: Path) -> list[dict[str, Any]]:
             parts.append(_text_part("\n\n".join(buffer)))
             buffer.clear()
 
-    for child in document.element.body.iterchildren():
-        if child.tag == W + "p":
-            paragraph = WordParagraph(child, document)
-            text = _docx_paragraph_text(paragraph)
-            if text:
-                buffer.append(_docx_heading_prefix(paragraph) + text)
-            for blip in child.iter(A + "blip"):
-                relationship_id = blip.get(R + "embed")
-                if not relationship_id:
-                    continue
-                related = document.part.related_parts.get(relationship_id)
-                blob = getattr(related, "blob", None)
-                if not blob:
-                    continue
-                jpeg = _docx_image_jpeg(blob)
-                if jpeg is None:
-                    continue
-                flush()
-                image_number += 1
-                parts.append(
-                    _text_part(
-                        f"SI 文件《{path.name}》图片 {image_number}（原图紧随其后的文字可能是图注）："
-                    )
+    def append_blip_image(blip: Any, note: str) -> None:
+        nonlocal image_number
+        relationship_id = blip.get(R + "embed")
+        if not relationship_id:
+            return
+        related = document.part.related_parts.get(relationship_id)
+        blob = getattr(related, "blob", None)
+        if not blob:
+            return
+        jpeg = _docx_image_jpeg(blob)
+        flush()
+        image_number += 1
+        if jpeg is None:
+            parts.append(
+                _text_part(
+                    f"[抽取警告] SI 文件《{path.name}》图片 {image_number} {note}，"
+                    "但无法解码或尺寸过小，未发送给模型。"
                 )
-                parts.append(_image_part(jpeg))
-        elif child.tag == W + "tbl":
-            table = WordTable(child, document)
-            markdown = _docx_table_markdown(table)
-            if markdown:
-                flush()
-                parts.append(_text_part("表格：\n\n" + markdown))
+            )
+            return
+        parts.append(
+            _text_part(f"SI 文件《{path.name}》图片 {image_number}（{note}）：")
+        )
+        parts.append(_image_part(jpeg))
+
+    def process_paragraph(paragraph: Any) -> None:
+        text = _docx_paragraph_text(paragraph)
+        if text:
+            buffer.append(_docx_heading_prefix(paragraph) + text)
+        for blip in paragraph._p.iter(A + "blip"):
+            append_blip_image(blip, "原图紧随其后的文字可能是图注")
+
+    def process_table(table: Any) -> None:
+        flush()
+        markdown = _docx_table_markdown(table, document)
+        if markdown:
+            parts.append(_text_part("表格：\n\n" + markdown))
+        # Also pick up pictures located inside table cells (including nested tables/sdt).
+        for blip in table._tbl.iter(A + "blip"):
+            append_blip_image(blip, "位于表格单元格内；紧随其后的文字可能是图注")
+
+    for kind, node in _iter_docx_blocks(document.element.body, document):
+        if kind == "paragraph":
+            process_paragraph(node)
+        else:
+            process_table(node)
     flush()
     return parts
 
@@ -369,15 +421,36 @@ def _xlsx_sheets(path: Path) -> list[tuple[str, list[list[Any]]]]:
         import openpyxl
     except ImportError as exc:
         raise RuntimeError("缺少 openpyxl，请安装 requirements.txt。") from exc
-    workbook = openpyxl.load_workbook(str(path), read_only=True, data_only=True)
+    from itertools import zip_longest
+
+    values_book = openpyxl.load_workbook(str(path), read_only=True, data_only=True)
+    formulas_book = openpyxl.load_workbook(str(path), read_only=True, data_only=False)
     sheets: list[tuple[str, list[list[Any]]]] = []
     try:
-        for worksheet in workbook.worksheets:
-            sheets.append(
-                (worksheet.title, [list(row) for row in worksheet.iter_rows(values_only=True)])
-            )
+        for value_sheet, formula_sheet in zip(values_book.worksheets, formulas_book.worksheets):
+            rows: list[list[Any]] = []
+            value_rows = value_sheet.iter_rows(values_only=True)
+            formula_rows = formula_sheet.iter_rows(values_only=True)
+            for value_row, formula_row in zip_longest(value_rows, formula_rows, fillvalue=()):
+                value_row = tuple(value_row or ())
+                formula_row = tuple(formula_row or ())
+                width = max(len(value_row), len(formula_row))
+                row: list[Any] = []
+                for column in range(width):
+                    cached = value_row[column] if column < len(value_row) else None
+                    entered = formula_row[column] if column < len(formula_row) else None
+                    if isinstance(entered, str) and entered.startswith("="):
+                        if cached is not None:
+                            row.append(cached)
+                        else:
+                            row.append(f"[公式，无缓存结果] {entered}")
+                    else:
+                        row.append(cached if cached is not None else entered)
+                rows.append(row)
+            sheets.append((value_sheet.title, rows))
     finally:
-        workbook.close()
+        values_book.close()
+        formulas_book.close()
     return sheets
 
 
@@ -427,14 +500,65 @@ def _txt_parts(path: Path) -> list[dict[str, Any]]:
     return [_text_part(f"SI 文件《{path.name}》（TXT 内容）：\n\n{_read_text(path)}")]
 
 
+def _zip_unicode_path_name(info: zipfile.ZipInfo, raw_name: Optional[bytes]) -> Optional[str]:
+    """Read Info-ZIP Unicode Path extra field 0x7075 when present and valid."""
+    extra = info.extra or b""
+    position = 0
+    while position + 4 <= len(extra):
+        field_id = int.from_bytes(extra[position : position + 2], "little")
+        size = int.from_bytes(extra[position + 2 : position + 4], "little")
+        position += 4
+        data = extra[position : position + size]
+        position += size
+        if field_id != 0x7075 or len(data) < 5 or data[0] != 1:
+            continue
+        if raw_name is not None:
+            import zlib
+
+            expected_crc = int.from_bytes(data[1:5], "little")
+            if zlib.crc32(raw_name) & 0xFFFFFFFF != expected_crc:
+                continue
+        try:
+            return data[5:].decode("utf-8")
+        except UnicodeDecodeError:
+            continue
+    return None
+
+
+def _decode_zip_filename(info: zipfile.ZipInfo) -> tuple[str, Optional[str]]:
+    """Undo zipfile's CP437 fallback for unmarked UTF-8/GB18030/NFC names."""
+    if info.flag_bits & 0x800:
+        return info.filename, None
+    try:
+        # zipfile decodes unflagged non-ASCII bytes as CP437; round-trip to raw bytes.
+        raw_name = info.filename.encode("cp437")
+    except UnicodeEncodeError:
+        return info.filename, "ZIP 条目名不是可往返的 CP437/UTF-8，无法恢复原始字节。"
+    unicode_name = _zip_unicode_path_name(info, raw_name)
+    if unicode_name is not None:
+        return unicode_name, None
+    if raw_name.isascii():
+        return info.filename, None
+    for encoding in ("utf-8", "gb18030"):
+        try:
+            return raw_name.decode(encoding), None
+        except UnicodeDecodeError:
+            continue
+    return info.filename, "ZIP 条目名无法可靠解码，以下按 zipfile 默认显示。"
+
+
 def _zip_parts(path: Path) -> list[dict[str, Any]]:
     entries: list[tuple[str, int]] = []
+    warnings: list[str] = []
     try:
         with zipfile.ZipFile(path) as archive:
             for info in archive.infolist():
                 if info.is_dir():
                     continue
-                name = info.filename.replace("\\", "/")
+                decoded_name, warning = _decode_zip_filename(info)
+                if warning:
+                    warnings.append(warning)
+                name = decoded_name.replace("\\", "/")
                 if (
                     name.startswith("__MACOSX/")
                     or Path(name).name == ".DS_Store"
@@ -446,6 +570,8 @@ def _zip_parts(path: Path) -> list[dict[str, Any]]:
         entries = []
     listing = "\n".join(f"- {name}（{size} bytes）" for name, size in entries)
     content = listing or "（无法读取压缩包内文件清单）"
+    if warnings:
+        content += "\n\n[文件名解码警告] " + "；".join(dict.fromkeys(warnings))
     return [
         _text_part(
             f"SI 文件《{path.name}》（ZIP 压缩包，含 {len(entries)} 个文件）：\n\n{content}"

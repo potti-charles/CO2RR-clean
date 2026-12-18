@@ -1,0 +1,91 @@
+[build-system]
+requires = ["setuptools>=42", "wheel", "build"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "res-sum"
+dynamic = ["version"]
+description = "A Python package leveraging LLMs for research evidence synthesis"
+readme = "README.md"
+requires-python = ">=3.9"
+license = "MIT"
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Science/Research",
+    "Intended Audience :: Developers",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.9",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Operating System :: OS Independent",
+    "Topic :: Scientific/Engineering",
+    "Topic :: Text Processing :: Linguistic",
+]
+
+authors = [
+    {name = "Hammed A. Akande", email = "akandehammedadedamola@gmail.com"}
+]
+
+dependencies = [
+    # PDF parsing (pymupdf4llm handles multi-column, tables; includes PyMuPDF)
+    "pymupdf4llm>=0.0.10",
+    "python-docx>=0.8.11",
+    # Text processing
+    "langchain-text-splitters>=0.2.0",
+    "langchain-core>=0.2.0",
+    # Vector store
+    "chromadb>=0.4.0",
+    # LLM providers
+    "langchain-ollama>=0.1.0",
+    "langchain-groq>=0.1.0",
+    "langchain-openai>=0.1.0",
+    # Data handling
+    "pandas>=1.5.0",
+    "pydantic>=2.0.0",
+    # Domain config
+    "pyyaml>=6.0",
+]
+
+[project.optional-dependencies]
+# Additional LLM providers (install as needed)
+openai = ["langchain-openai>=0.1.0"]
+anthropic = ["langchain-anthropic>=0.1.0"]
+ollama = ["langchain-ollama>=0.1.0"]
+ollama-cloud = ["langchain-openai>=0.1.0"]
+# All LLM providers
+all-providers = [
+    "langchain-openai>=0.1.0",
+    "langchain-anthropic>=0.1.0",
+    "langchain-ollama>=0.1.0",
+]
+# PDF parsing
+grobid = ["requests>=2.28.0"]
+# Embedding providers
+voyageai = ["langchain-voyageai>=0.1.0"]
+# Evaluation metrics
+eval = [
+    "rouge-score>=0.1.2",
+    "bert-score>=0.3.0",
+]
+# Graph visualization (Phase 2)
+viz = ["pyvis>=0.3.0"]
+# Development
+dev = [
+    "pytest>=7.0",
+    "pytest-cov>=4.0",
+]
+
+[project.urls]
+homepage = "https://github.com/drhammed/res-sum"
+repository = "https://github.com/drhammed/res-sum"
+issues = "https://github.com/drhammed/res-sum/issues"
+
+[project.scripts]
+res-sum = "res_sum.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["res_sum*"]
+
+[tool.setuptools.dynamic]
+version = {attr = "res_sum.__version__"}

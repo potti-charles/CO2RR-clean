@@ -1,0 +1,42 @@
+【第二轮：独立复核候选 chunks】
+上面的首轮任务说明、受控值表和 BLOCKS 是本次复核的依据。下面给出首轮候选的标签与定位（chunk_index 从 0 开始，省略了 text，text 可由 block_ids 对应的原文还原）：
+
+{{CANDIDATE_CHUNKS}}
+
+你现在是独立复核员，不是抽取者。请逐 chunk 复核：
+1. facets 的字段与取值是否来自首轮说明中的受控值表；表外值、明显错标或原文不支持的标签，在 issues 中报告（可用 UNKNOWN_FACET_VALUE / UNSUPPORTED_LABEL），并在 patches 中给出修正或删除。
+2. stream / aspect / evidence_level 是否被本 chunk 的原文支持；证据不足或拿不准时，把 uncertain 设为 true，并写明原因。
+3. about 应只放本 chunk 的主要对象；mentions 只放顺带提及的实体，不要把提及的实体放进 about。
+4. model / method 只保留原文明确给出的信息；原文没写就保持 null，不补造。
+5. facts 的 quote 是否在本 chunk 的 blocks 中逐字连续出现，value / unit / subject / conditions 是否与原文一致。facts 的问题只在 issues 中报告，不要改写 facts。
+6. 只报告有把握的问题；没有把握也写进 issues，但不要为了产生修改而修改。首轮候选若有多处问题要全部列出。
+
+只输出一个 JSON 对象，不要输出解释或代码围栏：
+{
+  "issues": [
+    {
+      "code": "UNKNOWN_FACET_VALUE|UNSUPPORTED_LABEL|WRONG_STREAM|WRONG_ASPECT|WRONG_EVIDENCE_LEVEL|FACT_PROBLEM|OTHER",
+      "chunk_index": 0,
+      "field": "facets.active_site",
+      "message": "简短说明",
+      "evidence": "原文短句或 block_id"
+    }
+  ],
+  "patches": [
+    {
+      "chunk_index": 0,
+      "fields": {
+        "aspect": "performance",
+        "facets": {"material_family": ["Cu基"], "product": ["C2+"], "metal_center": ["Cu"]},
+        "uncertain": false
+      },
+      "reason": "简短说明为什么修改"
+    }
+  ]
+}
+
+【patches 规则】
+- fields 只允许：stream, aspect, title, about, mentions, facets, model, method, evidence_level, uncertain。
+- 改 facets 必须返回该 chunk 完整的 facets 对象（不是增量）；不要改 block_ids、原文或 facts。
+- 不要重新编号 chunk_index，不要新增或删除 chunk。
+- 如果复核通过，输出 {"issues": [], "patches": []}。

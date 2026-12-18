@@ -7,6 +7,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+from .config import SCHEMA_VERSION
+
 SCHEMA_SQL = """
 CREATE TABLE documents (
     doc_id TEXT PRIMARY KEY,
@@ -179,6 +181,42 @@ def build_index(out_dir: str | Path) -> dict[str, Any]:
     doc_paths = sorted(docs_dir.glob("*.json"))
     if not doc_paths:
         raise RuntimeError(f"没有可索引的文档：{docs_dir}/*.json")
+
+    # Refuse to silently mix documents produced by different prompt/code
+    # versions.  build_index has no way to tell which chunk boundaries are
+    # authoritative after a parser/prompt change, so re-ingest is required.
+    identities: dict[tuple[str, str, str, str], list[str]] = {}
+    source_meta: dict[str, Any] = {}
+    for doc_path in doc_paths:
+        document = json.loads(doc_path.read_text(encoding="utf-8"))
+        meta = document.get("meta") or {}
+        if document.get("schema_version") != SCHEMA_VERSION:
+            raise RuntimeError(
+                f"文档 schema_version 不匹配：{doc_path} "
+                f"(文档={document.get('schema_version')!r}, 当前={SCHEMA_VERSION!r})；请重新 ingest。"
+            )
+        identity = (
+            str(meta.get("pipeline_version") or ""),
+            str(meta.get("prompt_version") or ""),
+            str(meta.get("code_version") or ""),
+            str(meta.get("model") or ""),
+        )
+        if not all(identity):
+            raise RuntimeError(
+                f"文档缺少 pipeline/prompt/code/model 版本信息：{doc_path}；"
+                "这是旧版产物，请重新 ingest 后再建索引。"
+            )
+        identities.setdefault(identity, []).append(doc_path.name)
+        source_meta = meta
+    if len(identities) > 1:
+        detail = "; ".join(
+            f"{key[0]}... -> {len(names)} docs" for key, names in identities.items()
+        )
+        raise RuntimeError(
+            "out/docs 中混有不同版本的文档，拒绝建索引："
+            + detail
+            + "。请重新 ingest 全部文档，或先归档旧版本产物。"
+        )
 
     db_path = out_dir / "index.sqlite"
     temp_db = out_dir / "index.sqlite.tmp"
@@ -381,8 +419,16 @@ def build_index(out_dir: str | Path) -> dict[str, Any]:
         "database": str(db_path),
         "fts5": True,
         "fts_weights": {"title": 4.0, "body": 1.0, "labels": 3.0},
+        "schema_version": SCHEMA_VERSION,
+        "pipeline_version": source_meta.get("pipeline_version"),
+        "prompt_version": source_meta.get("prompt_version"),
+        "code_version": source_meta.get("code_version"),
+        "model": source_meta.get("model"),
+        "generation_settings": source_meta.get("generation_settings") or {},
+        "source_document_count": len(doc_paths),
     }
-    (out_dir / "index_manifest.json").write_text(
-        json.dumps(index_manifest, ensure_ascii=False, indent=2), encoding="utf-8"
-    )
+    manifest_text = json.dumps(index_manifest, ensure_ascii=False, indent=2)
+    manifest_tmp = out_dir / "index_manifest.json.tmp"
+    manifest_tmp.write_text(manifest_text, encoding="utf-8")
+    os.replace(manifest_tmp, out_dir / "index_manifest.json")
     return index_manifest

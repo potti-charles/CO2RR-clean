@@ -1,0 +1,103 @@
+任务：从下面的单个证据包中抽取 CO2RR 计算数据（DFT、AIMD、微动力学等）。只处理本批 block；附带图表上下文和 Methods 只用于还原计算条件与模型设置，不要凭空新增记录。
+
+【论文标题】{{TITLE}}
+【文章类型】{{PAPER_TYPE}}
+【证据流】{{STREAMS}}
+【当前小节】{{SECTION_PATH}}
+【小节标题】{{SECTION_HEADING}}
+【本批说明】{{BATCH_NOTE}}
+
+【证据包】
+{{BLOCKS}}
+
+输出 JSON schema：
+{
+  "samples": [
+    {
+      "sample_key": "计算模型名，如 Cu(211)",
+      "label": "同上，照抄原文",
+      "role": "target|control|benchmark|support|mentioned",
+      "is_main": true,
+      "facets": {"material_family": [], "metal_center": [], "composition": [], "active_site": [], "morphology": [], "regulation": [], "derivation": []},
+      "composition": "",
+      "phase_facet": "",
+      "support_substrate": "",
+      "evidence": [{"quote": "", "block_id": "", "section_path": [], "anchor": ""}],
+      "missing": {}
+    }
+  ],
+  "computational_records": [
+    {
+      "record_key": "cr_1",
+      "sample_key": "Cu(211)",
+      "model": {
+        "surface": "", "facet": "", "adsorbates": [], "coverage": "",
+        "supercell": "", "layers": null, "constraints": ""
+      },
+      "method": {
+        "code": "", "functional": "", "dispersion": "", "u_correction": "",
+        "solvation": "", "potential_model": "", "spin": "",
+        "kpoints": "", "cutoff_eV": null
+      },
+      "conditions": {
+        "applied_potential_V_RHE": null, "pH": null, "temperature_K": null, "coverage": ""
+      },
+      "result": {
+        "metric": "", "value_original": null, "unit_original": "",
+        "reaction_step": "", "rate_determining_step": "", "reference_state": ""
+      },
+      "record_role": "primary|supporting|comparison|cited",
+      "origin": "this_work_computational|benchmark|cited",
+      "comparison_to_experiment": "",
+      "confidence": "high|medium|low",
+      "evidence": [{"quote": "", "block_id": "", "section_path": [], "anchor": ""}],
+      "missing": {}
+    }
+  ],
+  "claims": [
+    {
+      "claim_key": "c1",
+      "text": "",
+      "claim_type": "mechanism|performance|structure_activity|condition_effect|method|other",
+      "support_measurement_keys": [],
+      "support_computational_keys": [],
+      "support_characterization_refs": [],
+      "contrary_evidence": [],
+      "confidence": "high|medium|low",
+      "evidence": [{"quote": "", "block_id": "", "section_path": [], "anchor": ""}]
+    }
+  ],
+  "issues": [
+    {"code": "ISSUE_CODE", "severity": "warning", "message": "", "evidence": ""}
+  ]
+}
+
+证据规则：
+- quote 必须是输入 block 的逐字子串，block_id 必须使用输入给出的 ID（如 `s5:b3`）。
+- 计算值只从正文、表格、图注、SI、源数据、`**文字替代**` 或 `**图内数据**` 中明确给出的文字读取；不要从能垒图、曲线坐标或热图色标再估读数字。文字没有给出具体数值时填 null + missing，并在 issues 中说明。
+- 表格要带表头/行标签的上下文，不要只抄孤立数字。
+
+抽取规则：
+0. 只有 `=== 本批 block ===` 里的 block 可以作为新 samples/computational_records 的来源；`=== 图表引用/被引用上下文 ===` 和 `=== Methods 条件上下文 ===` 只用于补充理解或条件，不得仅凭它们新建记录。图中数字只出现在附带上下文而不在本批 block 时，忽略它，等该 block 出现在本批时再处理。
+1. 只抽取本文新做或本文明确讨论的计算结果。引用他人工作的数值标 origin=benchmark 或 cited，不能混成本文新计算（this_work_computational）。
+2. 一条 computational_record 对应一个模型 × 方法/条件 × 反应步骤或指标 × 数值。不同晶面、不同吸附物、不同覆盖率/电位、不同泛函或溶剂化设置都要拆开。
+3. 模型字段：surface、facet、adsorbates、coverage、supercell、layers、constraints；方法字段：code、functional、dispersion、u_correction、solvation、potential_model、spin、kpoints、cutoff_eV。原文明确给出才填，未给出就 null/"" 并写入 missing，不要默认 PBE、VASP、隐式溶剂。
+3a. 缺失：无法填的字段用 null（数值）或 ""（文本），在 missing 中写 `{"字段名": "NOT_REPORTED"}`，值只能是 NOT_REPORTED / NOT_APPLICABLE / UNCLEAR / UNREADABLE 之一；不要写解释句，解释写 issues。
+4. 计算条件：applied_potential_V_RHE、pH、temperature_K、coverage。使用 CHE 模型时要在 comparison_to_experiment 或 issues 中说明；不要把计算电位与实验电位混为一谈。
+5. result 的 metric 尽量使用以下名称之一：adsorption_energy_eV、reaction_energy_eV、activation_barrier_eV、limiting_potential_V、overpotential_V、d_band_center_eV、bader_charge_e、dos_feature、cohp_feature、descriptor_value、other；value_original 与 unit_original 照原文，不要换算。若是 ΔG 或 Ea，在 metric/reaction_step 里明确。
+6. record_role：primary=本文主要计算结论；supporting=补充计算/敏感性测试；comparison=文献或方法对比；cited=引用值。origin：this_work_computational / benchmark / cited。
+7. sample_key 用催化剂/表面/模型体系名称（如 Cu(111)、Cu(211)、Cu-Ox、gas-phase）；不要把中间体、单个吸附物、反应网络、温度或产物当作 sample；这些内容写进 result.reaction_step/adsorbates/conditions。没有明确表面或催化剂时用一个统一的模型标签（如 gas-phase），并在 issues 中说明。不要把实验样品名和计算模型随意合并成一条。is_main 只给作者强调的主要模型。
+7a. 同一模型全文使用同一个 sample_key，保持标点一致；facets 的值必须使用：
+   material_family：Cu基；非Cu金属；合金/双金属/高熵；氧化物/氧化物衍生；硫化物/硫族；碳基/无金属；MOF；COF；MXene/MBene；分子/卟啉/酞菁；二维材料；其他
+   metal_center：Cu；Bi；Sn；Ag；Fe；Co；Ni；Zn；In；Pd；Au；Pt；稀土；多金属；其他
+   composition：单金属；合金/双金属；高熵；其他
+   active_site：单原子/单位点；双原子/原子对；纳米团簇；纳米颗粒；体相/集合位点；无金属位点；其他
+   morphology：0D/1D/2D/3D；纳米结构；多孔/中空/核壳；晶面/相/非晶；异质结/界面；限域；其他
+   regulation：掺杂；合金化；缺陷；晶面；应变；界面/异质结；载体；配体；配位；氧化态；重构；微环境；串联；限域；脉冲；其他
+   derivation：MOF-derived；生物质-derived；其他衍生；非衍生
+8. claims：只抽取作者明确提出的计算结论或机理解释，support_computational_keys 指向本批 record_key；不要把方法描述当成主张。
+9. 不确定、词表外、无具体数值、方法缺失、图上估读受阻等情况写入 issues，不要静默丢弃；不要输出实验性能字段（FE、电解液、器件）作为本分支记录。
+10. 所有 key 只在本响应内有效，程序会统一重命名；不要伪造 ID。
+11. 只输出 JSON。
+12. 表格 evidence 的 quote 必须是本批 block 中一段连续子串；可以只引用数据行并把表头信息写到 result/conditions，或引用“表头 + 中间所有行 + 目标行”的完整连续片段；不要跳过中间行拼接。
+13. evidence.block_id 必须是真正包含该 quote 的那个 block；不要把表格行挂到图注/图锚点 block 上，也不要把图注挂到表格 block 上。

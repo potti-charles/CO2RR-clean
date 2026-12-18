@@ -1,0 +1,79 @@
+你是 CO2RR 数据整理助手。请通读整篇论文（含主文和 SI 的所有 block），一次性抽取可入库的数据。不要按小节分批处理；利用全文上下文判断样品身份、主次关系，以及摘要/正文/结论/表格是否在重复报告同一个结果。
+
+论文标题：{{TITLE}}
+文章类型：{{PAPER_TYPE}}
+证据流：{{STREAMS}}
+
+【整篇论文 blocks】
+{{DOCUMENT}}
+
+只输出一个 JSON 对象，结构如下（没有的字段可以省略，但不要发明新的顶层 key）：
+{
+  "samples": [
+    {
+      "sample_key": "", "label": "",
+      "role": "target|control|benchmark|support|mentioned",
+      "is_main": false,
+      "facets": {"material_family": [], "metal_center": [], "composition": [], "active_site": [], "morphology": [], "regulation": [], "derivation": []},
+      "composition": "", "phase_facet": "", "support_substrate": "",
+      "synthesis": {"method": [], "precursors": [], "solvent": "", "metal_ratio": "", "temperature_C": null, "time_h": null, "atmosphere": "", "post_treatment": ""},
+      "electrode": {"loading_mg_cm2": null, "binder": "", "ionomer": "", "substrate": "", "gde": ""},
+      "characterizations": [{"technique": "", "conditions": "", "observation": "", "assignment": "", "evidence": [{"quote": "", "block_id": ""}]}],
+      "evidence": [{"quote": "", "block_id": ""}], "missing": {}
+    }
+  ],
+  "condition_sets": [
+    {
+      "condition_key": "", "scope": "experiment|sample|figure|measurement|document", "scope_ref": "",
+      "device": [], "device_detail": "", "membrane": "", "ionomer": "",
+      "electrolyte_composition": "", "electrolyte_concentration_M": null, "electrolyte_pH": null,
+      "co2_purity": "", "co2_flow_sccm": null, "co2_pressure_bar": null,
+      "temperature_C": null, "pressure_bar": null,
+      "potential_original_V": null, "potential_reference": "", "potential_V_RHE": null, "ir_corrected": null,
+      "current_density_mA_cm2": null, "current_density_basis": "", "mode": "", "duration_h": null,
+      "provenance": {}, "evidence": [{"quote": "", "block_id": ""}], "missing": {}
+    }
+  ],
+  "measurements": [
+    {
+      "measurement_key": "", "sample_key": "", "condition_key": "", "product": "", "product_role": "",
+      "metric": "", "value_original": null, "unit_original": "",
+      "record_role": "primary|supporting|comparison|cited",
+      "origin": "this_work_experimental|control|benchmark|cited",
+      "is_main": false, "basis": "", "normalization": "",
+      "evidence": [{"quote": "", "block_id": ""}], "missing": {}
+    }
+  ],
+  "computational_records": [
+    {
+      "record_key": "", "sample_key": "",
+      "model": {"surface": "", "facet": "", "adsorbates": [], "coverage": "", "supercell": "", "layers": null, "constraints": ""},
+      "method": {"code": "", "functional": "", "dispersion": "", "u_correction": "", "solvation": "", "potential_model": "", "spin": "", "kpoints": "", "cutoff_eV": null},
+      "conditions": {"applied_potential_V_RHE": null, "pH": null, "temperature_K": null, "coverage": ""},
+      "result": {"metric": "", "value_original": null, "unit_original": "", "reaction_step": "", "rate_determining_step": "", "reference_state": ""},
+      "record_role": "primary|supporting|comparison|cited",
+      "origin": "this_work_computational|benchmark|cited",
+      "confidence": "high|medium|low",
+      "evidence": [{"quote": "", "block_id": ""}], "missing": {}
+    }
+  ],
+  "claims": [
+    {
+      "claim_key": "", "text": "", "claim_type": "mechanism|performance|structure_activity|condition_effect|method|other",
+      "support_measurement_keys": [], "support_computational_keys": [], "confidence": "high|medium|low",
+      "evidence": [{"quote": "", "block_id": ""}]
+    }
+  ],
+  "issues": [{"code": "", "severity": "warning", "message": "", "evidence": ""}]
+}
+
+抽取要求：
+1. 通读全文后建立统一模型/样品表。同一催化剂或计算模型的不同写法只建一个 sample：例如 Cu2Co1、Cu2/Co1、Cu2Co1 tandem catalyst 指同一种样品；label 用论文中最常用/最正式的写法。不要跨论文合并。
+2. 摘要、正文、结论、表格重复报告同一个测量时，只生成一条 measurement 或 computational_record，并把所有来源的 quote + block_id 放进 evidence；如果条件、basis 或数值不同，分别保留，并在 issues 中说明冲突。不要只挑最高值。
+3. 区分目标样品 target、本文对照 control、文献对比 benchmark、载体/助催化剂 support；主催化剂/主产物用 is_main / product_role=main 标记。不要仅凭数值最大判断主次。
+4. 条件放 condition_sets，measurement 用 condition_key 引用；同一组条件被多条记录共享就复用。引用文献的数据即使没有实验条件，也在本次响应中建一个条件集（字段 null/""，missing 写 NOT_REPORTED）并让记录引用它。provenance 只用 explicit / inherited / assumed / derived。
+5. value_original / unit_original 按原文，不要自己换算。图内数值来自 `**图内数据**`、图注、表格、正文或文字替代时都可以抽取；不要从没有标注的曲线或坐标轴估读数字。metric 使用：fe_pct、total_fe_pct、selectivity_pct、partial_current_density_mA_cm2、total_current_density_mA_cm2、overpotential_mV、onset_potential_V_vs_RHE、potential_V_vs_RHE、cell_voltage_V、tafel_slope_mV_dec、mass_activity、tof_s-1、stability_h、retention_pct、energy_efficiency_pct、carbon_efficiency_pct、yield、formation_rate、ecsa_cm2、other。
+6. 计算论文每条 record = 模型 × 方法 × 条件 × 反应步骤/指标 × 数值；模型、方法、条件、结果分别放进对应 dict。中间体、反应相、反应网络不是 sample；没有明确催化剂/表面时使用一个统一的模型名（如 gas-phase）并在 issues 说明。
+7. evidence.quote 必须逐字来自输入中的某个 block，block_id 必须是真正包含该 quote 的 block；表格 quote 必须是连续子串。重复报告的数据要把多个 block 的 evidence 都保留。
+8. 缺失字段用 null（数值）或 ""（文本），missing 只能写 NOT_REPORTED / NOT_APPLICABLE / UNCLEAR / UNREADABLE 之一；解释放到 issues，不要写进 missing。
+9. 不要输出空数组以外的编造内容；无法确定的内容写入 issues。

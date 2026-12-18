@@ -7,10 +7,6 @@ HEADING_RE = re.compile(r"^(#{1,6})[ \t]+(.+?)[ \t]*$")
 ANCHOR_RE = re.compile(r'<a\s+id="([^"]+)"[^>]*></a>', re.IGNORECASE)
 LIST_MARKER_RE = re.compile(r"^(?:[-*+]|\d+[.)])\s+")
 
-FIGURE_PREFIXES = ("**图", "**Figure", "**Scheme", "**Caption", "**Alt")
-TABLE_PREFIXES = ("**表", "**Table", "**表格说明")
-
-
 @dataclass
 class Block:
     block_id: str
@@ -83,21 +79,29 @@ def _asset_kind(anchor_id: str) -> str | None:
     return None
 
 
-def _asset_continuation(text: str, kind: str) -> bool:
+def _is_asset_continuation(text: str) -> bool:
+    """Return whether this paragraph is still part of an anchor-started asset.
+
+    ``改进`` 的 Markdown 约定是：anchor 后面可以依次跟图/表标题、图注/表注、
+    文字替代、图内数据（其后可能是列表或表格）等段落。中文标签（如
+    ``**文字替代``、``**图内数据``）和 ``**补充图`` / ``**补充数据说明``
+    都出现过。继续用少量前缀白名单会漏词并把图块切成散段，所以这里改用
+    结构判断：只要还是加粗标签段、列表或表格，就继续归入同一个图/表块；
+    遇到普通正文段落、新 anchor 或新标题即停止。
+    """
     stripped = text.lstrip()
-    if stripped.startswith("<a "):
+    if not stripped:
         return False
-    if _is_table(text):
-        return kind in {"table", "asset"}
-    first = _first_line(text)
-    if kind == "figure":
-        return any(first.startswith(prefix) for prefix in FIGURE_PREFIXES)
-    if kind == "table":
-        return any(first.startswith(prefix) for prefix in TABLE_PREFIXES)
-    return any(
-        first.startswith(prefix)
-        for prefix in (*FIGURE_PREFIXES, *TABLE_PREFIXES)
-    )
+    first = _first_line(stripped)
+    if stripped.startswith("<a ") or first.startswith("#"):
+        return False
+    if _is_table(stripped) or _is_list(stripped):
+        return True
+    if first.startswith("**"):
+        return True
+    # Some supplementary-data anchors are followed by a plain "工作表：..."
+    # paragraph and then a Markdown table.
+    return first.startswith(("工作表：", "工作表:"))
 
 
 def _blocks_from_text(text: str) -> list[Block]:
@@ -111,9 +115,7 @@ def _blocks_from_text(text: str) -> list[Block]:
             kind_hint = _asset_kind(anchor_id)
             parts = [paragraph]
             index += 1
-            while index < len(paragraphs) and _asset_continuation(
-                paragraphs[index], kind_hint or "asset"
-            ):
+            while index < len(paragraphs) and _is_asset_continuation(paragraphs[index]):
                 parts.append(paragraphs[index])
                 index += 1
             joined = "\n\n".join(parts)
@@ -189,4 +191,9 @@ def parse_markdown(markdown: str, fallback_title: str = "") -> ParsedDocument:
     filtered = [section for section in sections if section.heading or section.blocks]
     for index, section in enumerate(filtered, start=1):
         section.section_id = f"s{index}"
+        if not section.heading:
+            # Text between the H1 title and the first H2 (often Abstract +
+            # Introduction) still needs a readable citation path.
+            section.heading = "(preamble)"
+            section.path = ["(preamble)"]
     return ParsedDocument(title=title.strip() or fallback_title, sections=filtered)

@@ -1,0 +1,163 @@
+任务：从下面的单个证据包中抽取 CO2RR 实验数据。只处理本批 block；附带的图表引用上下文和 Methods 条件上下文只用于还原上下文，不要从 Methods 上下文凭空新增测量记录。
+
+【论文标题】{{TITLE}}
+【文章类型】{{PAPER_TYPE}}
+【证据流】{{STREAMS}}
+【当前小节】{{SECTION_PATH}}
+【小节标题】{{SECTION_HEADING}}
+【本批说明】{{BATCH_NOTE}}
+
+【证据包】
+{{BLOCKS}}
+
+输出 JSON schema：
+{
+  "samples": [
+    {
+      "sample_key": "论文中的样品名，如 Cu2/Co1",
+      "label": "同上，照抄原文",
+      "role": "target|control|benchmark|support|mentioned",
+      "is_main": true,
+      "facets": {
+        "material_family": [], "metal_center": [], "composition": [],
+        "active_site": [], "morphology": [], "regulation": [], "derivation": []
+      },
+      "composition": "",
+      "phase_facet": "",
+      "support_substrate": "",
+      "synthesis": {
+        "method": [], "precursors": [], "solvent": "", "metal_ratio": "",
+        "temperature_C": null, "time_h": null, "atmosphere": "", "post_treatment": ""
+      },
+      "electrode": {
+        "loading_mg_cm2": null, "binder": "", "ionomer": "", "substrate": "", "gde": ""
+      },
+      "characterizations": [
+        {
+          "technique": "", "conditions": "", "observation": "", "assignment": "",
+          "evidence": [{"quote": "", "block_id": "", "section_path": [], "anchor": ""}]
+        }
+      ],
+      "evidence": [{"quote": "", "block_id": "", "section_path": [], "anchor": ""}],
+      "missing": {}
+    }
+  ],
+  "condition_sets": [
+    {
+      "condition_key": "cond_1",
+      "scope": "experiment|figure|sample|measurement|document",
+      "scope_ref": "sample_key / anchor / measurement_key / document",
+      "device": [],
+      "device_detail": "",
+      "membrane": "",
+      "ionomer": "",
+      "electrolyte_composition": "",
+      "electrolyte_concentration_M": null,
+      "electrolyte_pH": null,
+      "electrolyte_volume_mL": null,
+      "electrolyte_flow_mL_min": null,
+      "co2_purity": "",
+      "co2_flow_sccm": null,
+      "co2_pressure_bar": null,
+      "temperature_C": null,
+      "pressure_bar": null,
+      "potential_original_V": null,
+      "potential_reference": "",
+      "potential_V_RHE": null,
+      "ir_corrected": null,
+      "current_density_mA_cm2": null,
+      "current_density_basis": "",
+      "mode": "",
+      "pulse_params": "",
+      "duration_h": null,
+      "provenance": {},
+      "evidence": [{"quote": "", "block_id": "", "section_path": [], "anchor": ""}],
+      "missing": {},
+      "notes": []
+    }
+  ],
+  "measurements": [
+    {
+      "measurement_key": "m1",
+      "sample_key": "Cu2/Co1",
+      "condition_key": "cond_1",
+      "product": "",
+      "product_role": "",
+      "metric": "fe_pct",
+      "value_original": null,
+      "unit_original": "",
+      "record_role": "primary|supporting|comparison|cited",
+      "origin": "this_work_experimental|control|benchmark|cited",
+      "is_main": true,
+      "basis": "",
+      "normalization": "",
+      "uncertainty": {},
+      "evidence": [{"quote": "", "block_id": "", "section_path": [], "anchor": ""}],
+      "missing": {}
+    }
+  ],
+  "claims": [
+    {
+      "claim_key": "c1",
+      "text": "",
+      "claim_type": "mechanism|performance|structure_activity|condition_effect|method|other",
+      "support_measurement_keys": [],
+      "support_computational_keys": [],
+      "support_characterization_refs": [],
+      "contrary_evidence": [],
+      "confidence": "high|medium|low",
+      "evidence": [{"quote": "", "block_id": "", "section_path": [], "anchor": ""}]
+    }
+  ],
+  "issues": [
+    {"code": "ISSUE_CODE", "severity": "warning", "message": "", "evidence": ""}
+  ]
+}
+
+证据 evidence 规则：
+- quote 必须是输入中某个 block 的逐字子串；block_id 必须使用输入中给出的 ID（如 `s4:b2`）。
+- 表格数据：quote 至少包含相关表头/行标签/单元格的可读片段，并给 anchor；不得只抄一个孤立数字。
+- 图/图注数据：直接使用正文、图注、表格、SI、源数据、`**文字替代**` 或 `**图内数据**` 中的文字；不要从坐标轴、曲线或像素再估读数字。无法由文字确定的填 null 并写 missing 或 issue，不能编造。
+- section_path 用当前 block 的章节路径；anchor 填图/表锚点（没有则空）。
+- level 默认 exact；只有明确是图上估读时才允许 estimated_from_figure，并写入 issue。
+
+抽取规则：
+0. 只有 `=== 本批 block ===` 里的 block 可以作为新 samples/measurements 的来源；`=== 图表引用/被引用上下文 ===` 和 `=== Methods 条件上下文 ===` 只用于补充理解或条件，不得仅凭它们新建记录。图中数字只出现在附带上下文而不在本批 block 时，忽略它，等该 block 出现在本批时再处理。条件可以引用 Methods 上下文，但 evidence 要指向那个 Methods block 并写明 inherited。
+1. 一条 measurement = 样品 × 条件集 × 产物 × 指标 × 条件点。同一篇/同一批中不同电位、不同电解液、不同产物、不同样品必须拆成多条记录。不要只保留最高 FE 或“代表性产物”。
+2. sample_key 默认用论文原始样品名（如 Cu2/Co1），同一批和后续小节尽量使用同一字符串。samples 表示催化剂/电极材料样品，不要把单个产物、中间体或测试条件当作 sample。不要发明样品名；不要把对照组（Cu foil、商业样、空白、文献对比体系）与本文目标样品混在一起。
+2a. 同一催化剂全文使用同一个 sample_key，保持标点一致；不要把同一催化剂的不同写法（如 Cu2/Co1 与 Cu2Co1）当成两个样品，除非原文明确是不同体系。facets 的值必须使用下列受控词表；不在词表中的用“其他”并写 issue：
+   material_family：Cu基；非Cu金属；合金/双金属/高熵；氧化物/氧化物衍生；硫化物/硫族；碳基/无金属；MOF；COF；MXene/MBene；分子/卟啉/酞菁；二维材料；其他
+   metal_center：Cu；Bi；Sn；Ag；Fe；Co；Ni；Zn；In；Pd；Au；Pt；稀土；多金属；其他
+   composition：单金属；合金/双金属；高熵；其他
+   active_site：单原子/单位点；双原子/原子对；纳米团簇；纳米颗粒；体相/集合位点；无金属位点；其他
+   morphology：0D/1D/2D/3D；纳米结构；多孔/中空/核壳；晶面/相/非晶；异质结/界面；限域；其他
+   regulation：掺杂；合金化；缺陷；晶面；应变；界面/异质结；载体；配体；配位；氧化态；重构；微环境；串联；限域；脉冲；其他
+   derivation：MOF-derived；生物质-derived；其他衍生；非衍生
+3. 样品 role：本文研究对象 target；本文对照实验 control；文献对比体系 benchmark；载体/助催化剂 support；只在文中出现但无数据的 mentioned。is_main 只给作者强调的主要目标样品。
+4. condition_sets：把条件写成独立对象。字段注明来源时，provenance 写 explicit；从明确的组级陈述继承时写 inherited；不能确定时写 assumed 并加 issue。只有在原文明确说明“所有测试均……”或“本组图均……”时才建立组级条件；否则不要跨测量传播条件。Methods 上下文中的总述可以用，但要在 evidence 中引用其 block_id，并写清楚继承范围。
+4a. provenance 的键必须是条件字段名，值只能是 explicit / inherited / assumed / derived 之一；不要写 “inherited from s6:b1”、NOT_REPORTED、source_block 或解释文字。来源 block 放进 evidence，说明文字放进 notes。
+4b. condition_key 必须在本次响应的 condition_sets 中定义，不能引用其他小节或上一批的 condition_key。引用文献数据即使没有条件，也要在本响应建一个条件集（条件字段用 null/""，对应 missing 写 NOT_REPORTED）并让 measurement 引用它，不能留空 condition_key。
+5. 条件字段：电解液写 electrolyte_composition（如 0.1 M KHCO3）；pH 单独写 electrolyte_pH；电位写 potential_original_V + potential_reference（必须写具体参比如 Ag/AgCl(sat. KCl)），不要自行换算 RHE；iR 校正单独标 ir_corrected；电流密度和 basis 分开写。原文未写就 null + missing。
+6. 产物：product 用具体产物名（CO、甲酸/甲酸盐、甲烷、甲醇、乙烯、乙醇、乙酸/乙酸盐、C2+、C1 等）；无法确定时留空。product_role：main=作者强调的主产物，coproduction=共产物，trace=微量/副产物，mentioned=仅提及。不要仅凭 FE 最高判断 main。
+7. 指标 metric 与单位：value_original/unit_original 照原文，不要换算。可用 metric：
+   - fe_pct、total_fe_pct、selectivity_pct（单位 %）
+   - partial_current_density_mA_cm2、total_current_density_mA_cm2（单位 mA/cm2）
+   - yield、formation_rate（单位按原文）
+   - overpotential_mV（mV）、onset_potential_V_vs_RHE（V）、potential_V_vs_RHE（V）
+   - cell_voltage_V（V）、tafel_slope_mV_dec（mV/dec）
+   - mass_activity、tof_s-1（s^-1）、ecsa_cm2（cm2）
+   - stability_h（h）、retention_pct（%）、energy_efficiency_pct（%）、carbon_efficiency_pct（%）
+   - other
+   如果原文写 FE 为 0.65 且明确是 fraction，unit_original 写 fraction；如果写 65.3%，写 %。代码会做确定性换算，不要自己换。
+8. 指标语义：单产物 FE 用 fe_pct；所有产物合计用 total_fe_pct；总 C2+ FE 不能当乙烯 FE；几何面积与 ECSA 归一化分开；iR 校正前后分开；选择性、产率、生成速率、能量效率、碳效率不能混用。
+9. 记录角色：record_role=primary 是本文主要性能结果；supporting 是旁证/表征辅助；comparison 是对照或文献对比；cited 是引用他人数据。origin：本文新实验 this_work_experimental；本文对照实验 control；文献对比 benchmark；引用工作 cited。
+10. 缺失：无法填的字段用 null（数值）或 ""（文本），在 missing 中写 NOT_REPORTED / NOT_APPLICABLE / UNCLEAR / UNREADABLE 之一；不要用 0 代替缺失，不要写解释句（解释写 issues）。
+11. 冲突：同一 样品+条件+产物+指标 在不同 block 给出不同数值时，两条都保留并分别给证据，同时在 issues 里写 CONFLICT；不要平均、不要只留一条。
+12. 制备与表征：synthesis 分开记录合成步骤（方法、前驱体、溶剂、比例、温度、时间、气氛、后处理）；electrode 分开记录涂电极/负载量/粘结剂/离聚物/基底/GDE。characterizations 记录技术、条件、观察结果、对应结论，均需 evidence。
+13. 主次：sample.is_main、measurement.is_main 只在作者明确把该样品/结果作为主要研究对象时填 true；多个候选或不确定时不要强行指定，在 issues 中说明 AMBIGUOUS_MAIN。
+14. claims：只抽取本批中作者明确提出的机理、构效关系、条件效应等主张，用 support_measurement_keys 指向本批 measurement_key；不要把自己的推断写成作者主张。
+15. 所有 key（sample_key、condition_key、measurement_key、claim_key）只在本响应内有效，程序会统一重命名；不要伪造 ID。
+16. 只输出本批可支持的数据；不要引用未出现在输入中的数值、条件或样品。
+17. 不确定、无法归类或词表外内容写入 issues，不要静默丢弃。
+18. 表格 evidence 的 quote 必须是本批 block 中一段连续子串；可以只引用数据行并把表头信息写到 measurement/conditions，或引用“表头 + 中间所有行 + 目标行”的完整连续片段；不要跳过中间行拼接。
+19. evidence.block_id 必须是真正包含该 quote 的那个 block；不要把表格行挂到图注/图锚点 block 上，也不要把图注挂到表格 block 上。

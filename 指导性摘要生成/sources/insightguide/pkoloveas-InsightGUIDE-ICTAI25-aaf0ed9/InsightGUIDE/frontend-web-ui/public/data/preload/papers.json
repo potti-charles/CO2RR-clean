@@ -1,0 +1,27 @@
+[
+  {
+    "id": "1706.03762v7",
+    "title": "Attention Is All You Need",
+    "filename": "1706.03762v7"
+  },
+  {
+    "id": "1903.10676v3",
+    "title": "SCIBERT: A Pretrained Language Model for Scientiﬁc Text",
+    "filename": "1903.10676v3"
+  },
+  {
+    "id": "1904.01608v2",
+    "title": "Structural Scaffolds for Citation Intent Classiﬁcation in Scientiﬁc Publications",
+    "filename": "1904.01608v2"
+  },
+  {
+    "id": "GPT-1",
+    "title": "Improving Language Understanding by Generative Pre-Training",
+    "filename": "GPT1-paper"
+  },
+  {
+    "id": "insightguide",
+    "title": "InsightGUIDE: An Opinionated AI Assistant for Guided Critical Reading of Scientific Literature",
+    "filename": "InsightGUIDE_paper"
+  }
+]

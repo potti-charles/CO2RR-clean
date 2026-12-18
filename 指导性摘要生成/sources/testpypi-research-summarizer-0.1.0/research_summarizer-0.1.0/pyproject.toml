@@ -1,0 +1,58 @@
+[tool.poetry]
+name = "research_summarizer"
+version = "0.1.0"
+description = "A Python package Leveraging LLMs for Research Synthesis"
+readme = "README.md"
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "Programming Language :: Python :: 3",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: OS Independent",
+]
+
+authors = [
+    "Hammed A. Akande, <akandehammedadedamola@gmail.com>"
+]
+
+
+[tool.poetry.dependencies]
+python = "^3.8" 
+PyPDF2 = "*"
+PyMuPDF = "*"
+GDriveOps = "*"
+google-auth = "*"
+google-auth-oauthlib = "*"
+google-auth-httplib2 = "*"
+google-api-python-client = "*"
+python-docx = "*"
+nltk = "*"
+openai = "*"
+streamlit = "*"
+langchain = "*"
+groq = "*"
+scikit-learn = "*"
+voyageai = "*"
+rouge_score = "*"
+pypdf = "*"
+
+[build-system]
+requires = ["poetry-core"]
+build-backend = "poetry.core.masonry.api"
+
+
+[tool.poetry.urls]
+homepage = "https://github.com/drhammed/res-sum"
+repository = "https://github.com/drhammed/res-sum"
+issues = "https://github.com/drhammed/res-sum/issues"
+
+
+[tool.poetry.extras]
+dev = [
+    "pytest",
+    "pytest-cov"
+]
+
+[tool.poetry.scripts]
+summarize = "research_summarizer:main"
+

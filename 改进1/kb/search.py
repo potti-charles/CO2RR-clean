@@ -14,6 +14,12 @@ def _fts_query(text: str) -> str:
     return " OR ".join('"' + token.replace('"', '""') + '"' for token in tokens)
 
 
+def _like_pattern(text: str) -> str:
+    """Escape LIKE wildcards so a query such as 100% is searched literally."""
+    escaped = text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+    return f"%{escaped}%"
+
+
 def _filter_sql(stream: str | None, facets: list[tuple[str, str]]) -> tuple[str, list[Any]]:
     clauses: list[str] = []
     params: list[Any] = []
@@ -44,6 +50,8 @@ def search_index(
     if not database.is_file():
         raise FileNotFoundError(f"找不到索引：{database}，请先运行 index 子命令。")
     facets = facets or []
+    if top < 1:
+        raise ValueError("top 必须是大于 0 的整数")
     if not query.strip():
         return []
     filter_sql, filter_params = _filter_sql(stream, facets)
@@ -72,17 +80,24 @@ def search_index(
                     """,
                     [fts_query, *filter_params, top],
                 ).fetchall()
-            except sqlite3.OperationalError:
+            except sqlite3.OperationalError as exc:
+                # Only an FTS5 query-syntax problem should fall back.  Broader
+                # OperationalErrors (missing table, corrupt DB, ...) must not be
+                # silently hidden as an empty FTS result.
+                message = str(exc).lower()
+                if "fts5: syntax error" not in message and "fts5: phrase" not in message:
+                    raise
                 rows = []
 
         if not rows:
-            like = f"%{query.strip()}%"
+            like = _like_pattern(query.strip())
             rows = connection.execute(
                 f"""
                 SELECT {select_columns}, NULL AS score
                 FROM chunks c
                 JOIN documents d ON d.doc_id = c.doc_id
-                WHERE (c.text LIKE ? OR c.title LIKE ? OR c.labels_json LIKE ? OR d.title LIKE ?)
+                WHERE (c.text LIKE ? ESCAPE '\\' OR c.title LIKE ? ESCAPE '\\'
+                       OR c.labels_json LIKE ? ESCAPE '\\' OR d.title LIKE ? ESCAPE '\\')
                 {filter_sql}
                 ORDER BY c.rowid
                 LIMIT ?
