@@ -1,0 +1,16 @@
+你是 CO2RR 文献问答的语义筛选汇总 agent。前面每个 guidance 语义筛选 worker 已经对每篇候选给出了逐篇回执；现在请合并主题，并从相关候选中挑出最能代表回答用户问题的论文，交给后续章节树取证。
+
+【用户的问题】
+{{QUERY}}
+
+【逐篇回执（doc_id、标题、decision、理由；只来自已处理的回执）】
+{{RECEIPTS}}
+
+要求：
+- 只使用给出的回执信息，不添加新论文、不添加新事实，不使用外部知识。
+- 按材料体系、策略、产物、机理或条件合并相关论文为若干主题，写 1–2 句简短 summary。
+- selected_doc_ids：从 relevant 或 uncertain 的 doc_id 中挑最有代表性的，最多 {{MAX_REPRESENTATIVES}} 篇（按问题所需尽量覆盖主要主题；不足就选全部相关）。绝不能选 irrelevant 或不在清单里的 doc_id。
+- themes 的 doc_ids 也只能来自上面的回执。
+- notes 可选，说明冲突/证据不足/不确定项。
+- 只输出一个 JSON 对象，不要 Markdown 代码块或额外文字：
+{"themes":[{"name":"...","summary":"...","doc_ids":["..."]}],"selected_doc_ids":["..."],"notes":"..."}

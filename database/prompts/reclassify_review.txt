@@ -1,0 +1,35 @@
+你是独立复核员。复核另一个 AI 对下面记录的物理量归并提议。不要假设它正确；
+逐条对照原文证据检查：
+- quantity_key 是否与数值的物理含义一致（电容/电阻/吸附量/能级/能垒/极限电位不能互换）；
+- basis_key 是否表达了正确基准，有没有把不同时间点/基准/归一化压成一个键；
+- evidence 是否真的支持这个归类；confidence 是否过高；
+- 有没有把不同物理量硬塞进同一个 quantity_key，或漏看条件。
+
+论文：{{TITLE}} — {{DOC_ID}}
+
+可用 quantity_key 词表：
+{{VOCAB}}
+
+待复核记录（含原文证据）：
+{{RECORDS}}
+
+相关原文块：
+{{BLOCKS}}
+
+待复核提议：
+{{PROPOSAL}}
+
+输出 JSON：
+{
+  "verdict": "accept | revise",
+  "problems": [
+    {"ref": "<记录ID>", "type": "wrong_quantity | wrong_basis | unsupported | overconfident | other",
+     "detail": "问题是什么，引用原文", "required": "改成什么/怎么改"}
+  ],
+  "notes": ["整体评价或无法确认的点"]
+}
+
+verdict=revise 时，problems 里必须给出每条需要修改的 ref 和 required；程序会把
+problems 反馈给归并员重做一轮，未通过的记录保持原 metric 不变。
+
+只输出 JSON 对象。

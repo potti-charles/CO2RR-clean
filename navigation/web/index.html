@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CO2RR 文献问答 · 本地版</title>
+  <link rel="icon" href="/favicon.ico">
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><span class="dot" aria-hidden="true"></span><span>CO2RR 文献问答</span><span class="tag">本地版</span></div>
+    <div class="mode-switch" role="group" aria-label="模型方案">
+      <button type="button" class="mode-btn" data-mode="deepseek">DeepSeek 全流程</button>
+      <button type="button" class="mode-btn" data-mode="hybrid">混合：DeepSeek + Claude（经翻译网关）</button>
+    </div>
+    <div id="health" class="health">连接本地服务中…</div>
+  </header>
+
+  <main>
+    <section class="hero">
+      <p class="eyebrow">LAB LITERATURE Q&amp;A</p>
+      <h1>先把问题变成<br><em>可筛选的 label 条件。</em></h1>
+      <p class="lede">自然语言需求解析 → label 命中粗筛 → guidance 语义筛选 → 对全部相关论文综合推理。总结 AI 对需要证明或不清楚的点按需回溯：先查 guidance，仍不够再查章节树原文。</p>
+    </section>
+
+    <section class="ask-card">
+      <label for="query" class="ask-label">你的问题</label>
+      <textarea id="query" rows="3" placeholder="例如：帮我找用铜基催化剂把 CO2 还原成多碳产物的论文" autofocus></textarea>
+      <details class="hint-details">
+        <summary>检索指引（可选）— 指定筛选偏好或重点方向</summary>
+        <textarea id="hint" rows="2" aria-label="检索指引（可选）" placeholder="例如：重点找铜基、产乙烯、高法拉第效率的工作"></textarea>
+      </details>
+      <details id="label-picker" class="hint-details">
+        <summary>按 label 筛选（可选）— 直接勾选固定词表选项</summary>
+        <div id="label-options" class="label-options"><span class="muted">正在加载 label 选项…</span></div>
+        <p class="hint">可多选；不同轴之间、同一轴的多个选项都按 AND（论文需同时具备）处理。AI 只读标题、原文摘要和指导性摘要标出 hit / maybe；两者都算命中，没有返回的标签就是未命中。不勾选则由 AI 从问题中解析 label。</p>
+      </details>
+      <div class="ask-actions">
+        <button id="ask-btn" class="primary" type="button">开始提问 <span aria-hidden="true">→</span></button>
+        <label class="hint" for="workers">并发 workers <input id="workers" type="number" min="1" max="50" value="10" style="width:4.5em"></label>
+        <span class="hint">主问答先基于全部相关论文的 guidance 精简信息综合成回答；总结 AI 标记的需要证明/不清楚的点，才先回 guidance、再按需查章节树原文。不调用 LLM 复核。只读本地 <code>navigation/out</code> 的数据；语义解析需要调用已配置的模型 API。</span>
+      </div>
+      <div id="context-note" class="context-note" hidden>
+        <span id="context-note-text"></span>
+        <button id="context-clear" class="ghost" type="button">清除上下文</button>
+      </div>
+      <div class="examples" id="examples">
+        <span class="examples-label">试试：</span>
+        <button type="button" class="example" data-q="帮我找用铜基催化剂把 CO2 还原成多碳产物的论文">帮我找用铜基催化剂把 CO2 还原成多碳产物的论文</button>
+        <button type="button" class="example" data-q="CO2RR 怎么提高选择性？">CO2RR 怎么提高选择性？</button>
+      </div>
+    </section>
+
+    <section id="loading" class="panel loading" hidden>
+      <div class="spinner" aria-hidden="true"></div>
+      <div>
+        <strong>AI 正在解析需求、label 粗筛、逐篇语义筛选 guidance、综合推理并按需回溯…</strong>
+        <p class="muted">通常需要几十秒到几分钟。已用时 <span id="elapsed">0.0</span> 秒。</p>
+      </div>
+    </section>
+
+    <section id="error" class="panel error" hidden></section>
+    <section id="main-answer-panel" class="panel main-answer-panel" hidden></section>
+    <section id="need-panel" class="panel step-panel" hidden></section>
+    <section id="search-panel" class="panel step-panel" hidden></section>
+    <section id="results-panel" class="panel step-panel" hidden></section>
+
+    <section id="follow-panel" class="panel follow-panel" hidden>
+      <div class="follow-head">
+        <div>
+          <p class="eyebrow">FOLLOW-UP · 章节树追问</p>
+          <h2 id="follow-title">…</h2>
+          <p class="muted"><code id="follow-doc"></code></p>
+        </div>
+        <button id="clear-doc" class="ghost" type="button">换一篇</button>
+      </div>
+      <div id="selected-guidance" class="selected-guidance" hidden></div>
+      <details id="trace-refs" class="trace-refs" hidden>
+        <summary>参考文献（仅供溯源，不参与 AI 检索与回答）</summary>
+        <div id="trace-refs-content" class="trace-refs-content"></div>
+      </details>
+      <textarea id="follow-query" rows="2" placeholder="就这篇论文继续问，例如：Cu2Co1 在什么条件下达到 70% 的 C2H4 FE？"></textarea>
+      <div class="ask-actions">
+        <button id="follow-btn" class="primary" type="button">就这篇追问 <span aria-hidden="true">→</span></button>
+        <span class="hint">系统沿共享章节树逐层选分支 → 读原文块 → 单轮作答；不再调用独立复核。</span>
+      </div>
+      <div id="follow-loading" class="loading inline" hidden>
+        <div class="spinner" aria-hidden="true"></div>
+        <div><strong>正在逐层选章节、读原文、作答…</strong><p class="muted">已用时 <span id="follow-elapsed">0.0</span> 秒。</p></div>
+      </div>
+      <div id="answer-panel" hidden></div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <span>数据：<code>navigation/out</code> 的指导性摘要、共享章节树与 label 记录</span>
+    <span>仅本地使用 · 不经过旧版 app.py</span>
+  </footer>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

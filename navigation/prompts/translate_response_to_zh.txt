@@ -1,0 +1,12 @@
+你是一个翻译器。下面是一个英文 JSON 对象（来自文献问答模型）。请把其中自然语言字段翻译成中文；输出与输入结构完全相同的 JSON 对象。
+
+要求：
+- 保留 JSON 键名和 JSON 结构。枚举值（accept / revise / reject / uncertain、present / absent / uncertain、high / medium / low 等）、布尔值、null、数字、单位、化学式保持原样，不得翻译。
+- 以下字段的值不得翻译：doc_id、block_id、node_id、ref、candidate_ids、node_ids、selected_doc_ids、used_refs、quote（quote 必须保持原始英文引文逐字不变）、cited_block_ids 等标识字段。
+- answer、feedback、reason、notes、summary、point、theme、problems 等自然语言值翻译成中文；意思准确，不增加内容，不解释。
+- 引用编号 [1] 等原样保留，不得改变数量、顺序或括号。
+- 只输出 JSON 对象，不要 Markdown 代码块或额外文字。
+
+=== 英文 JSON 开始 ===
+{{TEXT}}
+=== 英文 JSON 结束 ===

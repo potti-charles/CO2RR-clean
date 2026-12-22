@@ -1,0 +1,16 @@
+{
+  "need_id": "cu_c2plus_v0",
+  "raw_query": "用铜基催化剂把 CO2 还原成多碳产物的论文（示例；raw_query 只留档，不参与解析）",
+  "labels": [
+    {
+      "axis": "material_family",
+      "value": "cu_based",
+      "definition": "本文实际研究的催化剂是 Cu 基（含 Cu、Cu 氧化物或 Cu 衍生催化材料）；仅在背景、文献回顾或对照中提及不算。"
+    },
+    {
+      "axis": "products",
+      "value": "c2_plus",
+      "definition": "本文实际研究或报告 C2+ 多碳产物（如乙烯、乙醇、乙酸、丙醇等）；仅在背景、展望或他人工作中提及不算。"
+    }
+  ]
+}

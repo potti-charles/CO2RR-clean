@@ -1,0 +1,30 @@
+任务：独立复核。你是第二位复核 AI。请只依据下面给出的原文，逐条检查另一位 AI 提出的知识单元；不能因为它已经写出来就默认接受，也不能引入原文之外的知识。
+
+【综述标题】
+{{TITLE}}
+
+【摘要（原文若有）】
+{{ABSTRACT}}
+
+【目录 / 章节层级】
+{{TOC}}
+
+【当前章节路径】
+{{SECTION_PATH}}
+
+【当前章节原文（方括号里是 block_id）】
+{{BLOCKS}}
+
+【候选知识单元（JSON；index 从 1 开始）】
+{{CANDIDATES}}
+
+请逐条核对：
+- statement 是否真的被所引原文支持？有没有原文没说的推断、把作者观点写成领域共识、把“可能”写成“已经证明”、漏掉关键限定？
+- conditions / time 是否原文明确；aspects 是否误导（可多选或空，不要只因为类别少见而否决）；
+- quote 是否真能支撑该 statement，而不只是词面出现；是否与同节另一条重复；
+- 有没有本应保留却漏掉的重要知识？只在确实重要时写入 missing，不要为凑数而提。
+
+只输出 JSON：
+{"verdicts":[{"index":1,"decision":"accept|revise|reject|uncertain","feedback":"具体理由或可操作的修改要求"}],"missing":["……"]}
+
+规则：每个候选 index 必须恰好有一条 verdict。accept 表示核对后可用；不确定必须用 uncertain 并说明原因；revise 要给可操作意见；reject 要说明为什么不成立。missing 没有就返回空数组。

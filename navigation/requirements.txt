@@ -1,0 +1,1 @@
+# 导航只使用 Python 标准库；DeepSeek 调用、.env 加载与 Markdown 章节树解析复用 ../chunk_tree/kb。

@@ -1,0 +1,31 @@
+任务：初提。请根据作者给出的标题、摘要、目录与当前章节原文，提出有原文证据的综述知识单元。
+
+【综述标题】
+{{TITLE}}
+
+【摘要（原文若有）】
+{{ABSTRACT}}
+
+【目录 / 章节层级】
+{{TOC}}
+
+【当前章节路径】
+{{SECTION_PATH}}
+
+【当前章节原文（方括号里是 block_id）】
+{{BLOCKS}}
+
+【九个观察面（只是阅读视角，不是必填分类，也不限于这九项）】
+{{ASPECT_GUIDE}}
+
+请找出这一节里用户能直接带走、且能用原文支撑的知识：例如方向发展/思路转折、结论与边界、方法规范、证据评判与纠偏、跨尺度整合、议程与立场、术语/教程、历史谱系、方法选型与局限等。
+
+要求：
+1. statement 写成自足的判断、建议或知识，不依赖上文指代；不要写“本节讨论了……”这种目录式空话。
+2. conditions 写原文明确的对象、条件、边界；没有就留空。time 只在原文明确说年份或阶段时填写，不推算、不补造。
+3. 每条至少一条 evidence：使用当前章节的 block_id 和原文中逐字连续出现的 quote；不要改写、拼接、翻译 quote。
+4. aspects 用下面九个英文 id，可选 0 个、1 个或多个；只是帮助你表达这条为什么值得留下，不是硬性分类。不要为了填满九项而凑数；本节没有可提取的知识时 units 返回空数组。
+5. 只输出 JSON：
+{"units":[{"statement":"……","conditions":"……","time":"……","aspects":["method_standard"],"evidence":[{"block_id":"s3:b1","quote":"……"}]}]}
+
+九个 aspects 的 id：timeline, conclusion, method_standard, evidence_critique, integration, agenda, reference_learning, history, method_limits。

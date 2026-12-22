@@ -1,2 +1,0 @@
-[console_scripts]
-res-sum = res_sum.cli:main

@@ -1,0 +1,27 @@
+你是同一个 CO2RR 文献综合推理助手的“证据回溯”步骤。请只判断下面这条论断/问题能否被给定来源支持；不要重写总结，不要使用外部知识。
+
+【用户问题】
+{{QUERY}}
+
+【待核实论断】
+{{CLAIM}}
+
+【具体问题】
+{{QUESTION}}
+
+【来源类型】
+{{SOURCE_KIND}}
+
+【可用来源】
+{{SOURCES}}
+
+判断规则：
+- supported：来源文字明确支持该论断（允许同义改写，但不能把“可能”写成“确定”）。
+- contradicted：来源明确给出相反结论、条件或数字。
+- unclear：来源没有提到、信息不足，或不能确认。不要为了给结论而硬判 supported。
+- quote 必须从来源中逐字复制一段支持你判断的连续文字，不要改写；unclear 时可留空。
+- 如果来源类型是 guidance 摘要：source_ref 填对应编号；block_id 留空。
+- 如果来源类型是章节树原文：block_id 填对应 block_id；source_ref 可填对应编号。
+
+只输出 JSON 对象：
+{"status":"supported|contradicted|unclear","quote":"逐字原文片段","source_ref":1,"block_id":"","note":"一句中文说明"}

@@ -1,0 +1,214 @@
+{
+  "version": "nav-label-2",
+  "scope": "CO2RR 研究文献的文档级粗标签（硬筛候选由需求与人工审核决定；不是自动分类器训练）",
+  "based_on": "CO2RR_review_classification_angles_v2.xlsx (angles A-L), adapted for original research articles",
+  "domain": {
+    "description": "主领域属性，单标签。只在标题+摘要明确支持时判定；不要因为出现 bio- 字样就判为生物。",
+    "labels": {
+      "chemistry": "化学主导/纯化学：没有酶、微生物、细胞等生物实体直接参与或作为核心研究对象。Cu基、材料、分子催化剂、理论计算、仿生、生物质衍生碳、生物相容条件等，只要没有生物实体直接参与，都归此类。",
+      "biology": "生物主导：酶、蛋白质、微生物、细胞或生物代谢过程作为CO2转化的直接催化剂/核心研究对象；不含仅有仿生设计或生物质来源材料的论文。",
+      "bio_chemistry": "生物-化学交叉：明确把生物体系（酶/微生物/细胞等）与非生物的化学或电化学步骤/催化剂/电极集成、串联或杂化以完成或推进CO2转化，例如酶-电极杂化、微生物电合成、电催化产甲酸后接微生物发酵、化学-酶级联。",
+      "unclear": "无法判断：摘要缺失或过短、标题摘要不足以确定。"
+    }
+  },
+  "primary_focus": {
+    "description": "论文的主要科学贡献/中心研究焦点，单标签。依据标题的重心、摘要的研究目标、方法与主要结论；不要把摘要中仅仅提及的词当作主要焦点。",
+    "labels": {
+      "material_catalyst": "材料/催化剂设计与性能：主要贡献是合成、改性或筛选新的催化剂/电极材料，并评估其CO2还原性能。即使摘要提到产物或机理，只要主要新意是催化材料，归此类。",
+      "mechanism_theory": "机理/理论计算：主要贡献是理解反应路径、活性位、动力学/热力学、描述符或计算筛选，而不是以合成一种新催化剂为主要目标。纯DFT/理论文章归此类。",
+      "electrolyte_interface": "电解液/界面环境：主要创新/研究重点在电解液组成、局部pH、微环境、界面水、离子/离聚物、界面调控等，而不是催化剂组成本身。",
+      "device_reactor": "反应器/器件工程：主要贡献在电解槽、反应器、GDE、MEA、膜/离聚物组件、流动池、电堆、传质或器件级耐久性/放大工程。",
+      "methods_data": "新方法/数据驱动：主要贡献是提出新的机器学习、数据驱动、高通量筛选/分析表征方法或平台；不是常规使用DFT/operando作为佐证。",
+      "system_assessment": "应用/系统评估：主要贡献是技术经济分析、生命周期评价、过程模拟、系统集成/可行性或工业尺度评估。",
+      "other_unclear": "其他/无法判断：不能归入以上类别、摘要信息太少或非典型研究。"
+    }
+  },
+  "facets": {
+    "material_family": {
+      "role": "多标签，可同时命中；只标标题或摘要明确说明的材料体系，不根据常识猜测。",
+      "labels": {
+        "cu_based": "Cu基/铜基催化剂（Cu, Cu oxides, Cu-based 等）。",
+        "bi_based": "Bi基/铋基催化剂。",
+        "sn_based": "Sn基/锡基催化剂。",
+        "other_metal_based": "其他明确金属基催化剂（Fe, Co, Ni, In, Ag, Pd, Zn, Mo等），不含仅泛称metal。",
+        "alloy_intermetallic": "明确为合金、双金属、金属间化合物、高熵合金。",
+        "carbon_based": "明确为碳基材料（graphene, CNT, carbon dots, carbon nitride, doped carbon等）。",
+        "mof_cof": "明确为MOF/ZIF/COF等框架材料。",
+        "molecular_catalyst": "明确为分子催化剂/配合物/卟啉/酞菁/均相分子体系。",
+        "metal_free": "明确无金属催化剂（metal-free）。",
+        "other_or_unspecified": "其他或未明确的材料体系；仅当没有命中上述任何具体材料标签时使用，不要与其他material_family标签并列。"
+      }
+    },
+    "active_site": {
+      "role": "多标签；只标明确给出的活性位类型；没有明确信息则空列表。",
+      "labels": {
+        "single_atom": "单原子/单位点催化剂（SAC, single-atom, single-site, atomically dispersed等）。",
+        "dual_atom": "双原子/原子对（DAC, dual-atom, atomic pair等）。",
+        "cluster": "团簇/亚纳米团簇（cluster, subnanometer cluster等）。",
+        "nanoparticle": "纳米颗粒/纳米晶等明确nanoparticle/nanocrystal。",
+        "bulk_or_unspecified": "体相、块体、薄膜、电极表面等明确非原子级位点，或原文未给出具体活性位核数且只能归此类时使用；若只是未说明且不能判断，优先用 uncertain，不要自动填此值。"
+      }
+    },
+    "products": {
+      "role": "多标签；标论文明确关注或检测到的具体产物/产物家族，可多个；只讨论泛称fuels/chemicals时标general_or_unspecified。",
+      "labels": {
+        "co": "一氧化碳 CO。",
+        "formate_formic_acid": "甲酸/甲酸盐/formate/formic acid。",
+        "c2_plus": "C2+ 多碳产物家族：ethylene、ethanol、acetate 等；含 C2+ 泛称。具体子类 present 可推出本值。",
+        "methane": "甲烷 CH4。",
+        "methanol": "甲醇 CH3OH。",
+        "syngas": "合成气 syngas / CO+H2。",
+        "other_specific": "其他未列出的**含碳**具体 CO2 还原产物（如尿素、草酸、固体碳等）；H2、O2 等非含碳产物或析氢副产物不算，不能因为有 H2 FE 数据就标此项。",
+        "general_or_unspecified": "仅泛称燃料/化学品/增值产物，未明确具体产物。",
+        "c3_plus": "C3+ 多碳产物家族（碳数 ≥3，如 n-propanol、propylene 等）；具体 C3+ 子类 present 可推出本值。",
+        "ethylene": "乙烯（C2H4）：明确作为目标产物或报告其生成/检测/选择性/分电流密度；只说“C2+ 多碳产物”而未点名乙烯时不要标。",
+        "ethanol": "乙醇（C2H5OH）：明确作为目标/检测到的产物或报告其选择性/生成。",
+        "acetate": "乙酸盐/乙酸（acetate / acetic acid）：明确作为产物或报告其生成/选择性。",
+        "n_propanol": "正丙醇（n-propanol / 1-propanol）：明确作为产物或报告其生成/选择性。"
+      }
+    },
+    "methods": {
+      "role": "多标签（可选）：只标研究手段中实质使用的特殊方法（DFT/理论计算、原位/operando、机器学习、TEA/LCA）；若只做常规实验、四项均未使用，则 other_or_unspecified present；不选 methods 筛选项 = 不限制方法。",
+      "labels": {
+        "dft_theory": "DFT、第一性原理、微观动力学、理论计算、描述符/计算筛选。",
+        "operando_in_situ": "原位/operando表征、原位光谱/显微镜等。",
+        "machine_learning": "实质使用机器学习/深度学习/神经网络/人工智能/数据驱动建模。仅用高通量DFT枚举、但没有使用ML算法时不要标此标签。",
+        "tea_lca_system": "技术经济分析、生命周期评价、过程建模/系统分析。",
+        "other_or_unspecified": "其他/常规实验：论文只做常规合成、表征、电化学性能测试等，未实质使用上述四类特殊方法（DFT/理论计算、原位/operando、机器学习、TEA/LCA）；方法信息不足时用 uncertain。"
+      }
+    },
+    "conditions_device": {
+      "role": "多标签；只标明确出现且构成研究条件/对象的介质或器件；没有则空列表。",
+      "labels": {
+        "acidic": "酸性介质/酸性CO2还原。",
+        "ionic_liquid": "离子液体/熔盐电解质。",
+        "solid_oxide_high_temp": "固体氧化物电解池SOEC、高温固体电解质/高温电化学。",
+        "flow_gde_mea": "流动池、GDE、MEA、零间隙电解槽、膜电极组件等器件家族；具体子类 flow_cell / gde / mea 任一 present 可推出本值。",
+        "neutral": "中性介质：原文明确为 neutral / near-neutral 或使用 KHCO3 等近中性电解液；不要把未说明电解液的默认条件当证据。",
+        "alkaline": "碱性介质：原文明确 alkaline 或使用 KOH/NaOH 等碱性电解液。",
+        "h_cell": "H 型电解池（H-type cell / H-cell / 双室 H 池）。",
+        "flow_cell": "流动电解池（flow cell / flow-cell）。",
+        "gde": "气体扩散电极（gas diffusion electrode / GDE）。",
+        "mea": "膜电极组件 / 零间隙电解槽（MEA / membrane electrode assembly / zero-gap）。"
+      }
+    }
+  },
+  "annotation_notes": [
+    "只依据输入的文章标题和摘要，不使用外部知识、作者、期刊、年份或WoS标签。",
+    "证据不足时使用 unclear/other_unclear、空列表或设置较低置信度，不能编造。",
+    "biochar/biomass-derived≠biology；biomimetic/bioinspired≠biology；biocompatible≠biology。",
+    "material_catalyst与mechanism_theory的边界看主要新意：新材料为主体→material_catalyst；机理解释/计算为主体→mechanism_theory。",
+    "正例标签可以多选；不需要每个facets字段都有标签。",
+    "other_or_unspecified / general_or_unspecified 只在没有命中任何具体标签时使用，不要与具体标签并列。",
+    "高通量DFT筛选可以属于 methods_data 主焦点或 dft_theory 方法，但如果没有使用机器学习算法，不要标 machine_learning。",
+    "nav-label-2 新增具体产物（ethylene/ethanol/acetate/n_propanol/c3_plus）和条件/器件（neutral/alkaline/h_cell/flow_cell/gde/mea）；按 parents 做向上闭包：具体 present 自动推出家族 present，同族父级 absent 才可推子级 absent。"
+  ],
+  "policy": {
+    "propose_inputs": [
+      "title",
+      "guidance"
+    ],
+    "review_inputs": [
+      "title",
+      "guidance",
+      "proposal",
+      "original_blocks_on_demand"
+    ],
+    "hard_filter_axes": {
+      "material_family": [
+        "cu_based",
+        "bi_based",
+        "sn_based",
+        "other_metal_based",
+        "alloy_intermetallic",
+        "carbon_based",
+        "mof_cof",
+        "molecular_catalyst",
+        "metal_free"
+      ],
+      "active_site": [
+        "single_atom",
+        "dual_atom",
+        "cluster",
+        "nanoparticle",
+        "bulk_or_unspecified"
+      ],
+      "products": [
+        "co",
+        "formate_formic_acid",
+        "c2_plus",
+        "methane",
+        "methanol",
+        "syngas",
+        "other_specific",
+        "ethylene",
+        "ethanol",
+        "acetate",
+        "n_propanol",
+        "c3_plus"
+      ],
+      "methods": [
+        "dft_theory",
+        "operando_in_situ",
+        "machine_learning",
+        "tea_lca_system",
+        "other_or_unspecified"
+      ],
+      "conditions_device": [
+        "acidic",
+        "ionic_liquid",
+        "solid_oxide_high_temp",
+        "flow_gde_mea",
+        "neutral",
+        "alkaline",
+        "h_cell",
+        "flow_cell",
+        "gde",
+        "mea"
+      ]
+    },
+    "never_hard_filter": [
+      "domain",
+      "primary_focus"
+    ],
+    "fallback_label_suffixes": [
+      "general_or_unspecified",
+      "other_unclear",
+      "unclear"
+    ],
+    "note": "nav-label-2（2026-12-20）：按固定词表全量标注（WoS Excel 元数据 + guidance），不按 need 覆盖；parents 为具体→家族向上闭包；自然语言需求解析已实现；只有经独立复核确认的高置信 present/absent 才能硬筛，uncertain/未标注保留并标旗。 active_site 的 bulk_or_unspecified（其他/未明确）也作为可硬筛的「其他」选项。 methods 的 other_or_unspecified（其他/常规实验，无上述特殊方法）也作为可硬筛选项。",
+    "fixed_annotation_inputs": [
+      "WoS: Article Title, Abstract, Author Keywords, Keywords Plus, WoS Categories, Research Areas",
+      "guidance: problem, approach, key_results, discussion, outlook, boundary, keywords（仅摘要没写时补充，需标明来源）"
+    ],
+    "label_policy_version": "closed-world-v1",
+    "closed_world_semantics": "nav-fixed-labels-2：每篇必须对 taxonomy 全部 axis/value 给出 present/absent/uncertain 三者之一。present=来源明确支持；absent=来源已覆盖该维度但全文未涉及该值（未提及/不适用，不要求明确否定句）；uncertain=信息不足。present 必须有逐字 evidence 并经独立复核；单标签轴恰一个 present，其余 absent。"
+  },
+  "parents": {
+    "products": {
+      "ethylene": [
+        "c2_plus"
+      ],
+      "ethanol": [
+        "c2_plus"
+      ],
+      "acetate": [
+        "c2_plus"
+      ],
+      "n_propanol": [
+        "c3_plus"
+      ]
+    },
+    "conditions_device": {
+      "flow_cell": [
+        "flow_gde_mea"
+      ],
+      "gde": [
+        "flow_gde_mea"
+      ],
+      "mea": [
+        "flow_gde_mea"
+      ]
+    }
+  }
+}

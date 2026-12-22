@@ -1,0 +1,3 @@
+# 本地网页（当前项目 .venv 已安装；换机器时可 pip install -r requirements-web.txt）
+fastapi>=0.110,<1
+uvicorn>=0.29,<1
